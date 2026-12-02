@@ -187,6 +187,57 @@ class ReaderScreenUiTest {
         assertTrue("the knob snapped back to 0.42 on release (shows $shown)", shown > 0.6f)
     }
 
+    /**
+     * The held value is a promise the reader may not keep: if no locator arrives, the bar must go back to where
+     * the book is rather than sit on a position nobody is at. The give-up is the only thing that ends some seeks,
+     * so it is the thing to test.
+     */
+    @Test fun a_released_seek_that_never_lands_gives_up_after_a_second_and_a_half() {
+        val s = state()
+        val act = NoActions(s)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            KairnTheme {
+                ReaderScreen(ui = s, colors = readerUi(ThemeId.DARK), isTablet = false, toast = ToastState(), act = act, wpm = 240)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val slider = compose.onNodeWithContentDescription("Reading progress")
+        slider.performTouchInput { down(center); moveTo(centerRight) }
+        compose.mainClock.advanceTimeByFrame()
+        slider.performTouchInput { up() }
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("the seek was not held to begin with", slider.currentProgress() > 0.6f)
+        compose.mainClock.advanceTimeBy(1_600)
+        assertEquals("the bar held a position that never landed", 0.42f, slider.currentProgress(), 0.01f)
+    }
+
+    /**
+     * A gesture the system takes away is still over: Material's Slider reports the cancellation through
+     * `onValueChangeFinished` as it does an ordinary lift, so the bar gives its value back and the fold-away
+     * restarts. Pinned because the whole fold-off logic rests on that report arriving.
+     */
+    @Test fun a_cancelled_seek_gives_the_bar_back() {
+        val s = state()
+        val act = NoActions(s)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            KairnTheme {
+                ReaderScreen(ui = s, colors = readerUi(ThemeId.DARK), isTablet = false, toast = ToastState(), act = act, wpm = 240)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val slider = compose.onNodeWithContentDescription("Reading progress")
+        slider.performTouchInput { down(center); moveTo(centerRight); cancel() }
+        compose.mainClock.advanceTimeByFrame()
+        // The seek was committed where the thumb was left, and nothing lands, so the give-up returns it.
+        compose.mainClock.advanceTimeBy(1_600)
+        assertEquals("the bar kept a value no gesture was holding", 0.42f, slider.currentProgress(), 0.01f)
+        // And the fold-away is running again: four seconds later the chrome the seek was using goes away.
+        compose.mainClock.advanceTimeBy(4_600)
+        assertEquals("the bar stayed pinned open after a cancelled seek", 1, act.bars)
+    }
+
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.currentProgress(): Float =
         runCatching { fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current }.getOrDefault(-1f)
 }

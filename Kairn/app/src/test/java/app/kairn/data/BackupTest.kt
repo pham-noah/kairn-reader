@@ -62,6 +62,29 @@ class BackupTest {
         assertEquals("Theirs", merged.title)                     // newer lastRead wins
     }
 
+    /**
+     * The records are not the clock. Reading edits the sidecar and never the record, so two devices that both
+     * read the same book leave records saying lastRead = 0 and the merge has to hand the win to this phone.
+     * The sidecars are the clock: whoever read it last keeps the record.
+     */
+    @Test fun `the sidecar decides which record wins, not the record's own lastRead`() {
+        val target = File(tmp.root, "abc.json")
+        target.writeText(book("abc", "Mine", 0L, "m1").toJson().toString())
+        val incoming = book("abc", "Theirs", 0L, "m2").toJson().toString().toByteArray()
+
+        // Both records claim lastRead = 0; the archive's sidecar says it was read an hour ago, ours says a week.
+        mergeBook(target, incoming, replace = false,
+            mineReadAt = 1_000L, theirsReadAt = 2_000L)
+        assertEquals("Theirs", Book.from(org.json.JSONObject(target.readText()))!!.title)
+
+        // And the other way round: the record on this phone is the one that was read last, despite its zero.
+        val target2 = File(tmp.root, "def.json")
+        target2.writeText(book("def", "Mine", 0L, "m1").toJson().toString())
+        mergeBook(target2, book("def", "Theirs", 0L, "m2").toJson().toString().toByteArray(),
+            replace = false, mineReadAt = 3_000L, theirsReadAt = 2_000L)
+        assertEquals("Mine", Book.from(org.json.JSONObject(target2.readText()))!!.title)
+    }
+
     @Test fun `an existing mark is not duplicated by a re-import`() {
         val target = File(tmp.root, "abc.json")
         target.writeText(book("abc", "Mine", 100L, "m1").toJson().toString())

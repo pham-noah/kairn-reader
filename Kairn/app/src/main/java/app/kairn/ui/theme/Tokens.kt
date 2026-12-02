@@ -29,12 +29,18 @@ object K {
 /** Spacing + shape constants (dp values as plain ints so they stay out of Compose imports). */
 object Dim {
     const val screenPad = 20
-    const val card = 20          // .card radius
-    const val sheet = 26         // sheet top radius
-    const val field = 14
-    const val btn = 50
+    const val card = 16          // .card radius
+    const val sheet = 20         // sheet top radius
+    const val field = 12
+    const val btn = 50           // button height
     const val btnSmall = 40
     const val tap = 48           // minimum touch target
+    // Radii by size, not one pill for everything: a chip is a control (10), a button is a control with
+    // weight (14), a card is a surface (16). The pill radius the whole app used to wear read as the
+    // template default on every row, chip and button at once.
+    const val radiusChip = 10
+    const val radiusBtn = 14
+    const val radiusRow = 12
 }
 
 /** The accent pair: the colour itself and the ink that is legible on top of it. */
@@ -88,8 +94,9 @@ fun readerUi(t: ThemeId, page: Int?, ink: Int?): ReaderUi {
     if (page == null && ink == null) return base
     val p = Color((page ?: base.page.toArgb()) or 0xFF000000.toInt())
     val k = Color((ink ?: base.text.toArgb()) or 0xFF000000.toInt())
-    val lum = 0.2126 * p.red + 0.7152 * p.green + 0.0722 * p.blue
-    return base.copy(page = p, text = k, light = lum > 0.5f, chrome = p.copy(alpha = 0.96f), chromeText = k)
+    // Color.luminance(), not a gamma average of the channels: this file already had two definitions of
+    // "luminance" and only one of them was the real one. Same 0.45 threshold the accents use.
+    return base.copy(page = p, text = k, light = p.luminance() > 0.45f, chrome = p.copy(alpha = 0.96f), chromeText = k)
 }
 
 private val READER_UI: Map<ThemeId, ReaderUi> = ThemeId.entries.associateWith { buildReaderUi(it) }

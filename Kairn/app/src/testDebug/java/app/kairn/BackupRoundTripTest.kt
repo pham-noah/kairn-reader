@@ -100,4 +100,35 @@ class BackupRoundTripTest {
         // Settings written before the sort was one are not a crash, they are the default order.
         assertEquals("default sort", "RECENT", AppSettings().sort)
     }
+
+    /**
+     * A Wi-Fi upload is imported in place, in imported/wifi/, and the backup used to zip only the top level of
+     * imported/: the archive carried the record and not the book, so a restore produced a book that was
+     * permanently broken.
+     */
+    @Test fun a_book_uploaded_over_wifi_travels_in_the_archive_and_comes_back() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val a = store("w1")
+        val wifiDir = File(a.copiesDir, "wifi").apply { mkdirs() }
+        val epub = File(wifiDir, "peregrine.epub").also { it.writeText("the file itself") }
+        a.put(Book("w1", "The Peregrine", "J. A. Baker", epub.toURI().toString()))
+        a.flush()
+
+        val out = File(tmp.root, "wifi.zip")
+        val written = runBlocking { Backup(ctx, a).write(Uri.fromFile(out), includeBookFiles = true) }
+        assertTrue("write failed: $written", written.isSuccess)
+        val entries = java.util.zip.ZipFile(out).use { zip -> zip.entries().toList().map { it.name } }
+        assertTrue("the upload is missing from the archive: $entries", "imported/wifi/peregrine.epub" in entries)
+
+        val b = store("w2")
+        assertTrue("the fresh store was not empty", b.books.value.isEmpty())
+        val back = runBlocking { Backup(ctx, b).restore(Uri.fromFile(out), replace = true) }
+        assertTrue("restore failed: $back", back.isSuccess)
+        b.reload()
+
+        assertTrue("the record did not come back", b.get("w1") != null)
+        val restored = File(File(b.copiesDir, "wifi"), "peregrine.epub")
+        assertTrue("the file did not come back into imported/wifi/: ${File(b.copiesDir, "wifi").list()?.toList()}", restored.exists())
+        assertEquals("and it is the same file", "the file itself", restored.readText())
+    }
 }

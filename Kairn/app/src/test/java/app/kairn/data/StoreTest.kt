@@ -13,6 +13,23 @@ import java.io.File
 /** JVM tests for the Store against a temp dir (Store.forTesting), no device. */
 class StoreTest {
 
+    /**
+     * The thumbnail backfill decodes a power-of-two sample of the cover, not the cover. A 3000px cover is
+     * 36 MB decoded and the thumbnail is 320 px wide; the sample is what keeps a large library from running
+     * out of heap in the background. Checked as arithmetic because the failure it prevents is memory, which
+     * is not something a test can look at.
+     */
+    @Test fun a_cover_decodes_to_the_thumbnail_width_not_the_cover_width() {
+        assertEquals(8, thumbSample(3000))       // 375 px, the first sample that is still >= 320
+        assertEquals(2, thumbSample(640))        // 320 px exactly
+        assertEquals(1, thumbSample(320))        // already the target
+        assertEquals(1, thumbSample(0))          // a bounds decode that failed
+        for (w in listOf(320, 321, 639, 640, 641, 1024, 4096)) {
+            val px = w / thumbSample(w)
+            assertTrue("$w px decoded to $px", px >= THUMB_WIDTH || w < THUMB_WIDTH)
+        }
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     /**
@@ -46,6 +63,36 @@ class StoreTest {
         s.remove("a")
         s.flush()
         assertTrue("no position may outlive its book", !File(s.posDir, "a.json").exists())
+    }
+
+    @Test fun `a copy is ours only inside the imported folder`() {
+        val s = store()
+        assertTrue(s.isOwnCopy(File(s.copiesDir, "a.epub")))
+        assertTrue("a Wi-Fi upload sits one level down and is still ours", s.isOwnCopy(File(File(s.copiesDir, "wifi"), "a.epub")))
+        assertFalse(s.isOwnCopy(File(tmp.root, "a.epub")))
+        assertFalse("a path that climbs out of the folder is not ours", s.isOwnCopy(File(s.copiesDir, "../a.epub")))
+        assertFalse(s.isOwnCopy(s.copiesDir))
+    }
+
+    /**
+     * Removing a book used to leave its EPUB on disk for ever: the record, the sidecar, the cover and the thumb
+     * all went, the file did not, because it lives outside data/ where nothing looked.
+     */
+    @Test fun `removing a book deletes the copy the app made, and nothing else`() {
+        val s = store()
+        val mine = File(s.copiesDir, "a.epub").apply { writeText("mine") }
+        val uploaded = File(File(s.copiesDir, "wifi"), "b.epub").apply { parentFile!!.mkdirs(); writeText("wifi") }
+        val theirs = File(tmp.root, "elsewhere.epub").apply { writeText("theirs") }
+        s.put(Book(id = "a", title = "T", author = "", uri = mine.toURI().toString()))
+        s.put(Book(id = "b", title = "T", author = "", uri = uploaded.toURI().toString()))
+        s.put(Book(id = "c", title = "T", author = "", uri = theirs.toURI().toString()))
+        s.remove("a")
+        s.remove("b")
+        s.remove("c")
+        s.flush()
+        assertFalse("the copy goes with its book", mine.exists())
+        assertFalse("so does one an upload put in a subfolder", uploaded.exists())
+        assertTrue("a file the reader chose is never deleted", theirs.exists())
     }
 
     @Test fun `an atomic write replaces the record and leaves no temp file behind`() {

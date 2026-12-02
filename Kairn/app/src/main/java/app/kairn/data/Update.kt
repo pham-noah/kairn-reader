@@ -56,13 +56,27 @@ object Update {
         c.setRequestProperty("User-Agent", "Kairn/$currentVersion")
         try {
             if (c.responseCode != 200) return@runCatching null
-            org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            // Bounded: a release body is tens of kilobytes, and an endpoint that answers with a stream must not
+            // be able to fill the phone's memory through this app. Same ceiling as the catalog reader.
+            val body = c.inputStream.bufferedReader().use { r ->
+                val buf = CharArray(16 * 1024)
+                val out = StringBuilder()
+                while (out.length < MAX_RELEASE_BYTES) {
+                    val n = r.read(buf)
+                    if (n <= 0) break
+                    out.append(buf, 0, n)
+                }
+                out.toString()
+            }
+            org.json.JSONObject(body)
         } finally {
             c.disconnect()
         }
     }.getOrNull()
 
     private class Asset(val url: String, val size: Long)
+
+    private const val MAX_RELEASE_BYTES = 512 * 1024
 
     /** The arm64 APK when the release has one, otherwise the first APK on it. */
     private fun apkAsset(assets: org.json.JSONArray?): Asset? {

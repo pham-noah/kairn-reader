@@ -19,8 +19,11 @@ import androidx.compose.ui.unit.dp
 import app.kairn.data.Ambient
 
 /**
- * Glass (default, DEC-5): translucent panels carrying a specular sheen gradient, a hairline highlight and a soft drop shadow, over an ambient colour wash behind the app.
- * Compose has no backdrop blur - it can only blur a view's own content, not what is behind it - so Glass keeps the look of the glass (sheen, highlight, depth, translucency) without true background blur.
+ * Glass (default, DEC-5): translucent panels over an ambient colour wash behind the app - a fill one step up from
+ * the page, and a single hairline. No specular sheen, no drop shadow: those two were the reason the app looked
+ * like a stack of lit tiles, and on a dark theme the fill already tells you what is above what.
+ * Compose has no backdrop blur - it can only blur a view's own content, not what is behind it - so Glass is
+ * translucency and edge, without true background blur.
  */
 enum class SurfaceStyle { Glass, Solid }
 
@@ -47,13 +50,6 @@ object Glass {
     val well = Color(0x42000000)          // rgba(0,0,0,.26) inset wells: fields, tracks
     val hairline = Color(0x14FFFFFF)      // very subtle edge (~8% white), close to the fill - never a bright outline
 
-    /** Sheen: a light edge along the TOP that fades out by mid-panel, plus a faint lift at the bottom. Deliberately top-concentrated and subtle - Compose has no backdrop blur, and a full-surface white gradient turns every large card into a pale grey box. */
-    val sheen = Brush.verticalGradient(
-        0f to Color(0x0DFFFFFF),
-        0.35f to Color(0x00FFFFFF),
-        0.9f to Color(0x00FFFFFF),
-        1f to Color(0x08FFFFFF),
-    )
 
     /** The four-tint ambient wash. */
     val mintBlooms = listOf(
@@ -65,10 +61,19 @@ object Glass {
     )
 
     /**
+     * How much of the wash reaches the screen. The four colours above are the swatch recipe; the backdrop gets
+     * [WASH] of them, because a reader is looked at for hours and a screen whose background reads green at the
+     * top and brown at the bottom is a colour scheme, not a tint. At this level the wash is a small shift inside
+     * one dark neutral — enough that the choice changes the mood, not enough to tint the panels above it.
+     */
+    const val WASH = 0.20f
+
+    /**
      * The blooms for a chosen wash. PLAIN returns none, so the base colour shows alone.
      *
      * [strength] dims the wash without moving the blooms: Solid panels carry no sheen or translucency, so at full
-     * strength the same four blooms read as a lamp behind a flat card instead of a tint on a backdrop.
+     * strength the same four blooms read as a lamp behind a flat card instead of a tint on a backdrop. The swatch
+     * in Settings passes a large strength because it is 44dp across and has one job — telling four washes apart.
      */
     fun blooms(ambient: Ambient, strength: Float = 1f): List<Pair<FloatArray, Color>> {
         val pick = when (ambient) {
@@ -87,16 +92,18 @@ object Glass {
             )
             Ambient.PLAIN -> emptyList()
         }
-        return if (strength == 1f) pick else pick.map { (f, c) -> f to c.copy(alpha = (c.alpha * strength).coerceIn(0f, 1f)) }
+        val k = strength * WASH
+        return if (k == 1f) pick else pick.map { (f, c) -> f to c.copy(alpha = (c.alpha * k).coerceIn(0f, 1f)) }
     }
 }
 
 /**
  * How much of the wash Solid keeps. Glass sits ON the wash (its panels are translucent, so the colour reaches them);
  * a Solid panel is opaque and only the gaps between cards show it, so the same alphas would read as a lamp behind
- * the UI. Measured against the base: at 0.55 the wash is a tint you notice at the edges, not a colour scheme.
+ * the UI. Measured against the base: at this level the wash is a tint you notice at the edges, not a colour scheme.
+ * Expressed against [Glass.WASH] so it stays 0.55 of the original recipe, whatever the backdrop scale becomes.
  */
-const val SOLID_WASH = 0.55f
+const val SOLID_WASH = 0.55f / Glass.WASH
 
 /**
  * Paints the ambient colour wash as the backdrop of this node. Uses drawWithCache so the four radial
@@ -125,18 +132,22 @@ fun Modifier.ambientWash(strength: Float = 1f): Modifier {
 }
 
 /**
- * The shared glass recipe: a dark translucent fill, a faint top sheen, a hairline edge and a soft drop shadow.
+ * The shared panel recipe: a dark translucent fill, a hairline edge. No specular sheen and no drop shadow.
+ *
+ * The sheen was a white gradient across the top of every panel and the shadow a soft black band under it, and
+ * together they were the tell: every card, chip and button on screen wearing a highlight and a glow. On a dark
+ * theme depth comes from surface steps and hairlines — the fill is already a step up from the page — so the panel
+ * is its own light and needs neither.
  */
 fun Modifier.glassSurface(
     shape: Shape,
     fill: Color = Glass.panelFill,
-    elevation: Dp = 8.dp,
+    elevation: Dp = 0.dp,
     hairline: Color = Glass.hairline,
 ): Modifier = this
     .glassShadow(elevation, shape = shape)
     .clip(shape)
     .background(fill, shape)
-    .background(Glass.sheen, shape)
     .border(1.dp, hairline, shape)
 
 /** A soft drop shadow in a SINGLE draw pass: a gradient brush built once per size (drawWithCache) and painted as one rect, so it allocates nothing per frame and adds no offscreen RenderNode. */

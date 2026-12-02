@@ -43,11 +43,11 @@ enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
     Settings(R.string.tab_settings, Icons.Default.Settings),
 }
 
-/** Bottom nav: three tabs, mint pill behind the selected icon. */
+/** Bottom nav: three tabs, a stepped fill behind the selected icon. */
 @Composable
 fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit) {
     val bar = if (glass)
-        Modifier.padding(horizontal = 14.dp, vertical = 8.dp).glassSurface(RoundedCornerShape(999.dp), fill = Glass.fill, elevation = 14.dp)
+        Modifier.padding(horizontal = 14.dp, vertical = 8.dp).glassSurface(RoundedCornerShape(18.dp), fill = Glass.fill)
     else Modifier.background(K.bg)
     Column(if (glass) Modifier.fillMaxWidth() else bar) {
         if (!glass) HorizontalDivider(color = K.line)
@@ -71,12 +71,12 @@ fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit) {
                             .selectable(interactionSource = interaction, indication = LocalIndication.current, selected = on, role = Role.Tab) { onSelect(t) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     ) {
-                        Box(Modifier.size(56.dp, 30.dp).clip(RoundedCornerShape(999.dp)).background(pill), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(56.dp, 30.dp).clip(RoundedCornerShape(9.dp)).background(pill), contentAlignment = Alignment.Center) {
                             Icon(t.icon, null, tint = ink, modifier = Modifier.size(22.dp))
                         }
                         // Nav label contrast on the glass panel: K.mut is 6.56:1. Nothing smaller or dimmer
                         // goes on the primary navigation.
-                        Text(stringResource(t.label), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ink)
+                        Text(stringResource(t.label), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
                     }
                 }
             }

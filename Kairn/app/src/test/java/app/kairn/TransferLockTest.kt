@@ -27,26 +27,31 @@ class TransferLockTest {
     }
 
     @Test fun wrong_codes_are_throttled_but_a_reader_is_not() {
-        // A mistyped address costs nothing; a walk through 10 000 codes costs minutes.
+        // A mistyped address costs nothing; a walk through 10 000 codes costs hours.
         assertTrue(WifiTransfer.codeDelayMs(0) == 0L)
         assertTrue(WifiTransfer.codeDelayMs(19) == 0L)
-        assertTrue(WifiTransfer.codeDelayMs(20) == 100L)
-        assertTrue(WifiTransfer.codeDelayMs(30) == 1_100L)
-        assertTrue("the delay must stay bounded", WifiTransfer.codeDelayMs(100_000) == 2_000L)
+        assertTrue(WifiTransfer.codeDelayMs(20) == 1_000L)
+        // Doubling: a flat cap would be walked through sixteen sockets at a time.
+        assertTrue(WifiTransfer.codeDelayMs(22) == 4_000L)
+        assertTrue("the delay must stay bounded", WifiTransfer.codeDelayMs(100_000) == 60_000L)
     }
 
-    @Test fun only_a_four_digit_path_trips_the_throttle() {
+    @Test fun only_a_code_shaped_path_trips_the_throttle() {
+        // Four to six digits: the generated code is six now, but an address pasted from an older version of
+        // the page is four, and the throttle is about the shape of a guess, not about the code's length.
         assertTrue(WifiTransfer.countsAsGuess("/1234/"))
-        assertTrue(WifiTransfer.countsAsGuess("/9999"))
+        assertTrue(WifiTransfer.countsAsGuess("/482113"))
         assertTrue(!WifiTransfer.countsAsGuess("/favicon.ico"))
         assertTrue(!WifiTransfer.countsAsGuess("/robots.txt"))
-        assertTrue(!WifiTransfer.countsAsGuess("/12345/"))
+        assertTrue(!WifiTransfer.countsAsGuess("/1234567/"))
         assertTrue(!WifiTransfer.countsAsGuess("/"))
     }
 
     @Test fun a_run_of_wrong_codes_still_lets_the_right_one_in() {
         assertTrue(server.start(0, "4321"))
-        repeat(24) { i ->
+        // Twenty and no more: the twenty-first guess is already a second of waiting, and the socket in raw()
+        // gives up at eight.
+        repeat(20) { i ->
             val r = raw("GET /" + (1000 + i) + "/ HTTP/1.1\r\n\r\n")
             assertTrue("attempt $i got [$r]", r.startsWith("HTTP/1.1 404"))
         }

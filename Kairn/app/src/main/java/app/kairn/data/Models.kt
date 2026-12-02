@@ -182,7 +182,8 @@ data class Book(
             tags = strings(o.optJSONArray("tags")), collections = strings(o.optJSONArray("collections")),
             missing = o.optBoolean("missing"), broken = o.optBoolean("broken"),
             locator = o.optString("locator").takeIf { it.isNotEmpty() && it != "null" },
-            progress = o.optDouble("progress", 0.0).toFloat(), added = o.optLong("added"),
+            // Clamped: a hand-edited or foreign record must not put the bar past the end of the book.
+            progress = o.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f), added = o.optLong("added"),
             lastRead = o.optLong("lastRead"), words = o.optInt("words"),
             series = o.optString("series").takeIf { it.isNotEmpty() && it != "null" }?.take(200),
             seriesIndex = o.optDouble("seriesIndex", 0.0).takeIf { it.isFinite() && it > 0.0 },

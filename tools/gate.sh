@@ -9,6 +9,7 @@
 #                                 invocations, not the seconds; do not quote a speedup you did not measure.
 #   tools/gate.sh test EpubMetaTest   one test class, ~10-60 s   (while iterating)
 #   tools/gate.sh quick           tests only, ~1 min             (the loop; `full` packages the APK)
+#   tools/gate.sh device [Class]  instrumented tests on a connected phone or emulator, ~1 min per class
 #   tools/gate.sh lint            lint alone, ~2 min            (iterate on findings without the suite)
 #   tools/gate.sh full            tests + lint + assembles (app and its androidTest), ~3-4 min (before committing)
 #   tools/gate.sh reset           stop every Gradle daemon and drop the lint cache by hand
@@ -59,6 +60,11 @@ mode="${1:-fast}"; shift || true
 case "$mode" in
   fast) tasks=(:app:compileDebugKotlin) ;;
   test) tasks=(:app:testDebugUnitTest); [ $# -gt 0 ] && tasks+=(--tests "$1") ;;
+  # Instrumented tests, against whatever `adb devices` shows (an emulator is fine). Named after the thing
+  # being proven, like `test`: a class, or nothing for the lot. These are the only tests that see a real
+  # WebView, a real Activity and a real Back gesture - the unit suite cannot.
+  device) tasks=(:app:connectedDebugAndroidTest)
+          [ $# -gt 0 ] && tasks+=(-Pandroid.testInstrumentationRunnerArguments.class="$1") ;;
   # Never call ./gradlew yourself for this: a background shell does not inherit an exported JAVA_HOME, so a
   # direct gradlew run dies on the JDK 25 above with a message that says nothing.
   # shots <name> runs one shot while you iterate on it; bare `shots` runs the whole set.
@@ -77,7 +83,7 @@ case "$mode" in
   full) tasks=(:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest) ;;
   reset) kill_daemons; rm -rf "$LINT_CACHE"; toolchain_sig > "$STAMP"
          echo "daemons stopped, lint cache dropped"; exit 0 ;;
-  *) echo "usage: tools/gate.sh [fast | test <Class> | shots [name ...] | quick | lint | full | reset]" >&2; exit 2 ;;
+  *) echo "usage: tools/gate.sh [fast | test <Class> | device [Class] | shots [name ...] | quick | lint | full | reset]" >&2; exit 2 ;;
 esac
 
 sig="$(toolchain_sig)"

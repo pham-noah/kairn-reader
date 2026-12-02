@@ -77,7 +77,7 @@ fun AddBooksScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dim.screenPad.dp).padding(bottom = 24.dp)) {
             KCard(padding = 20) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Wifi, null, tint = A.accent, modifier = Modifier.size(22.dp)); Text(stringResource(R.string.s_send_from_a_computer), style = KType.h2)
+                    Icon(Icons.Default.Wifi, null, tint = K.mut, modifier = Modifier.size(22.dp)); Text(stringResource(R.string.s_send_from_a_computer), style = KType.h2)
                 }
                 if (!running) {
                     Text(stringResource(R.string.s_kairn_shows_an_address_open_it_on_a_comp), style = KType.body.copy(color = K.mut), modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
@@ -90,7 +90,10 @@ fun AddBooksScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     KButton(if (failed) stringResource(R.string.s_try_again) else stringResource(R.string.s_start_wi_fi_transfer), {
-                        val c = if (requireCode) (1000..9999).random().toString() else null
+                        // Six digits, not four. A four-digit code is 10 000 and this page is open to the whole
+                        // LAN; the throttle makes a guess cost a doubling wait, but the search space was the
+                        // cheap half of the lock. Six is a million, and still one number to type.
+                        val c = if (requireCode) (100_000..999_999).random().toString() else null
                         val started = wifi.start(code = c)
                         // A server with no LAN address is unreachable: treat it as a failure, not as a
                         // screen showing a URL nobody can open.

@@ -200,8 +200,8 @@ internal fun ReaderScreen(
     // being up means someone is using the chrome, so nothing folds under their finger.
     // A thumb on the seek bar is use. It used to count as none, so a slow seek - or one begun just before the
     // clock ran out - had the bar slide out from under the finger: the gesture was cancelled and the seek thrown
-    // away mid-drag. While a seek is in flight the fold is off entirely, and any hide clears the flag so a
-    // cancelled gesture cannot leave the bar pinned open for good.
+    // away mid-drag. While a seek is in flight the fold is off entirely, and any hide clears the flag so a seek
+    // interrupted by one cannot leave the bar pinned open for good.
     var seeking by remember { mutableStateOf(false) }
     LaunchedEffect(ui.bars) { if (!ui.bars) seeking = false }
     LaunchedEffect(ui.bars, ui.sheet, ui.touches, autoHide, seeking) {
@@ -426,9 +426,9 @@ internal fun ReaderScreen(
         ) {
             ui.jumpBack?.let { j ->   // R-08: "Back to where you were"
                 LaunchedEffect(j) { delay(6000); ui.jumpBack = null }
-                Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp)).background(A.accent)
+                Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Dim.radiusBtn.dp)).background(A.accent)
                     .clickable { act.goTo(j); ui.jumpBack = null }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, null, tint = A.ink, modifier = Modifier.size(20.dp)); Text(stringResource(R.string.s_back_to_where_you_were), color = A.ink, fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.AutoMirrored.Filled.Undo, null, tint = A.ink, modifier = Modifier.size(20.dp)); Text(stringResource(R.string.s_back_to_where_you_were), color = A.ink, fontWeight = FontWeight.SemiBold)
                 }
             }
             toast.Host(
@@ -540,16 +540,21 @@ private fun SeekBar(ui: ReaderUiState, colors: ReaderUi, act: ReaderActions, wpm
             ui.positions.getOrNull((v * (ui.positions.size - 1)).toInt())?.let(act::preload)
         }
     }
-    val preview = (drag ?: released)?.let { v ->        // the chapter name stays with the seek until it lands
-        val idx = (v * (ui.positions.size - 1)).toInt()
-        val loc = ui.positions.getOrNull(idx)
-        val title = loc?.let { ui.chapterTitles[it.href.toString()] ?: ui.chapterTitles[it.href.toString().substringAfterLast('/')] ?: it.title }
-        title?.takeIf { it.isNotBlank() }
-            ?: ro.getOrNull((v * (ro.size - 1)).toInt())?.title?.takeIf { it.isNotBlank() }
-    }
+    val seekAt = drag ?: released
+    // The chapter name stays with the seek until it lands, so the bar answers "where" while a thumb is on it.
+    val previewLoc = seekAt?.let { v -> ui.positions.getOrNull((v * (ui.positions.size - 1)).toInt()) }
+    val preview = previewLoc?.let { loc ->
+        val t = ui.chapterTitles[loc.href.toString()] ?: ui.chapterTitles[loc.href.toString().substringAfterLast('/')] ?: loc.title
+        t?.takeIf { it.isNotBlank() }
+    } ?: seekAt?.let { v -> ro.getOrNull((v * (ro.size - 1)).toInt())?.title?.takeIf { it.isNotBlank() } }
     // Tap the label to switch between the whole book and the chapter you are in.
     var chapterTime by remember { mutableStateOf(false) }
-    val minsLeft = if (chapterTime) ReaderLogic.minutesLeftInChapter(ui.chapterWords, ui.chapterProgress, wpm)
+    // The chapter figure describes the chapter on screen: `chapterWords` is measured for `chapterHref` alone, and
+    // `chapterProgress` is written when a locator lands. Under a thumb over a different chapter the name above has
+    // already moved to the chapter the bar is pointing at, so a number for the one behind would be a label and a
+    // value describing two chapters - and it would not move at all during the drag. Print nothing instead.
+    val previewElsewhere = !ReaderLogic.chapterFigureApplies(previewLoc?.href?.toString(), ui.chapterHref)
+    val minsLeft = if (chapterTime) (if (previewElsewhere) null else ReaderLogic.minutesLeftInChapter(ui.chapterWords, ui.chapterProgress, wpm))
         else ReaderLogic.minutesLeftInBook(ui.bookWords, shown, wpm)
             ?: ReaderLogic.minutesLeft(ui.pace, ui.positions.size, shown, wpm)
     val timeHint = stringResource(if (chapterTime) R.string.s_time_in_chapter else R.string.s_time_in_book)
@@ -579,7 +584,9 @@ private fun SeekBar(ui: ReaderUiState, colors: ReaderUi, act: ReaderActions, wpm
             Text(timeLeft, color = colors.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             // The label flips between the book and the chapter, and nothing said so: a pair of arrows, teal
             // while the chapter is showing, is the whole instruction. Nothing to read, nothing to remember.
-            if (minsLeft != null) {
+            // The mode is the state, so its arrows stay while the chapter is the chosen reading of the bar - even
+            // when no figure can be printed for it, which is exactly the case during a seek into another chapter.
+            if (chapterTime || minsLeft != null) {
                 Icon(
                     Icons.Default.SwapVert, null, tint = if (chapterTime) colors.accent else colors.muted.copy(alpha = 0.55f),
                     modifier = Modifier.padding(start = 3.dp).size(15.dp),
@@ -587,21 +594,23 @@ private fun SeekBar(ui: ReaderUiState, colors: ReaderUi, act: ReaderActions, wpm
             }
         }
     }
+    // The end of a seek. `drag` is the only thing that knows a thumb was on the bar; with none set there is nothing
+    // to finish, which is what makes this quiet on a press that changed no value.
+    fun finishSeek() {
+        val v = drag ?: return
+        drag = null
+        onSeeking(false)
+        act.touched()                  // the fold-away clock starts again from the release, not from the press
+        preloadJob[0]?.cancel()                 // the thumb is off the bar; a debounced preview is no longer one
+        releasedFrom = ui.bookProgress
+        released = v
+        val l = ui.positions.getOrNull((v * (ui.positions.size - 1)).toInt())
+        if (l != null) act.goTo(l)
+        else ui.pub?.let { p -> ro.getOrNull((v * (ro.size - 1)).toInt())?.let { lk -> p.locatorFromLink(lk)?.let(act::goTo) } }
+    }
     // The knob follows the book's own accent: mint on the dark chrome, deep teal on the light and sepia ones.
     KSlider(shown, { v -> onSeeking(true); drag = v; previewSeek(v) }, accent = colors.accent, trackColor = colors.line,
         thumbColor = colors.accent,
-        description = stringResource(R.string.s_reading_progress), stateText = timeLeft, onFinished = {   // R-07: seek by position
-            val v = drag
-            drag = null
-            onSeeking(false)
-            act.touched()                  // the fold-away clock starts again from the release, not from the press
-            preloadJob[0]?.cancel()                 // the thumb is off the bar; a debounced preview is no longer one
-            if (v != null) {
-                releasedFrom = ui.bookProgress
-                released = v
-                val l = ui.positions.getOrNull((v * (ui.positions.size - 1)).toInt())
-                if (l != null) act.goTo(l)
-                else ui.pub?.let { p -> ro.getOrNull((v * (ro.size - 1)).toInt())?.let { lk -> p.locatorFromLink(lk)?.let(act::goTo) } }
-            }
-        })
+        description = stringResource(R.string.s_reading_progress), stateText = timeLeft,
+        onFinished = { finishSeek() })   // R-07: seek by position
 }

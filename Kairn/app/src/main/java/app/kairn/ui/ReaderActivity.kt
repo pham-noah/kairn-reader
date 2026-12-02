@@ -877,6 +877,9 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     /** The live iterator of the current query, so "show more" pulls the next page instead of rescanning. */
     @Volatile private var searchIter: SearchIterator? = null
 
+    /** Which query is current. A scan that started under an older one must not publish its iterator. */
+    @Volatile private var searchToken = 0
+
     private fun closeSearch() {
         val it = searchIter ?: return
         searchIter = null
@@ -887,6 +890,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     override fun search(q: String) {
         searchJob?.cancel()
         closeSearch()
+        val token = ++searchToken
         ui.search.query = q
         ui.search.results = emptyList()
         ui.search.moreAvailable = false
@@ -899,9 +903,13 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
             // for as long as the scan takes. The iterator is created and pulled off the UI thread.
             val page = withContext(Dispatchers.IO) {
                 runCatching {
-                    val iter = p.search(q)
-                    if (iter == null) emptyList<Locator>() to false
-                    else { searchIter = iter; pull(iter, PAGE_SIZE) }
+                    val iter = p.search(q) ?: return@runCatching emptyList<Locator>() to false
+                    // The scan walks the whole book, which takes long enough for a second query to start. If one
+                    // did, our iterator is nobody's: closing it here is the difference between a leak and a
+                    // working "show more" on the query he is actually typing.
+                    if (token != searchToken) { runCatching { iter.close() }; return@runCatching emptyList<Locator>() to false }
+                    searchIter = iter
+                    pull(iter, PAGE_SIZE)
                 }.getOrNull()
             }
             ui.search.busy = false

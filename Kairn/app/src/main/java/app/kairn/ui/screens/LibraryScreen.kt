@@ -22,6 +22,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import app.kairn.ui.kit.pressFeedback
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -358,11 +359,6 @@ fun LibraryScreen(
     @Composable fun Header() = Column {
         KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp), leading = { CairnMark(size = 30) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Always here once there are books, even with no record yet: the sheet says "nothing yet",
-                // which is a truer answer than a button that only appears after the first week of reading.
-                if (books.isNotEmpty()) {
-                    KIconButton(Icons.Default.Insights, stringResource(R.string.s_your_reading), { statsOpen = true }, bordered = true)
-                }
                 // Selection used to start only on a long press, which nothing on screen announced. Same mode,
                 // now with a door: the bar opens empty and asks for a book, so the next tap is not a guess.
                 if (books.isNotEmpty() && !selecting) {
@@ -472,7 +468,7 @@ fun LibraryScreen(
             // mask that faded the chips themselves could not be checked here (the shot renderer ignores DstIn),
             // and an edge fade nobody can look at is how the paint got shipped in the first place.
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(knownCols.size) { i ->
+                items(knownCols.size, key = { knownCols[it] }) { i ->
                     val name = knownCols[i]
                     KChip(name, shelf == name, { onShelf(if (shelf == name) null else name) })
                 }
@@ -485,6 +481,21 @@ fun LibraryScreen(
             // One line, not a card: this used to be a heading, two lines of explanation and two buttons, about
             // 190dp of the first screen for a chore nobody came here to do. The icon and the button say the same
             // thing in a quarter of the height, and the shelf gets the rest.
+            // The sentence and the button compete for one line. "No backup in a while" wrapped to an orphan
+            // "while" on a 360dp phone, with the button still holding two words - so the button is what
+            // yields, measured here rather than discovered by the row wrapping. Same trade as the status
+            // chips: below 1.5x type the control keeps its words while they fit, and never at their expense.
+            val nudgeW = measurer.measure(AnnotatedString(stringResource(R.string.s_backup_nudge)), KType.small, density = density).size.width
+            val nowW = measurer.measure(
+                AnnotatedString(stringResource(R.string.s_back_up_now)),
+                KType.button.copy(fontSize = 14.sp), density = density,
+            ).size.width + with(density) { 32.dp.roundToPx() }
+            // icon 18 + 10 gap, close 48, 8 between the button and the close, and the card's 12dp a side.
+            val fixed = with(density) { 116.dp.roundToPx() }
+            // maxWidth, not the screen width: the shot renderer draws into a canvas the configuration does
+            // not know about, so a rule measured off the screen disagreed with the width it was drawn into.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val words = !bigType && with(density) { maxWidth.toPx() } - fixed - nowW >= nudgeW
             KCard(Modifier.padding(top = 12.dp), padding = 12) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CloudOff, null, tint = K.amber, modifier = Modifier.size(18.dp))
@@ -492,23 +503,41 @@ fun LibraryScreen(
                         stringResource(R.string.s_backup_nudge), style = KType.small,
                         modifier = Modifier.padding(start = 10.dp).weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    if (bigType) KIconButton(Icons.Default.CloudUpload, stringResource(R.string.s_back_up_now), onBackup)
-                    else KButton(stringResource(R.string.s_back_up_now), onBackup, small = true)
+                    if (words) KButton(stringResource(R.string.s_back_up_now), onBackup, small = true)
+                    else KIconButton(Icons.Default.CloudUpload, stringResource(R.string.s_back_up_now), onBackup)
                     KIconButton(Icons.Default.Close, stringResource(R.string.s_later), {
                         store.saveSettings { it.copy(lastNudge = System.currentTimeMillis()) }
                     })
                 }
+            }
             }
         }
         if (recent.isNotEmpty() && !filtering) ContinueShelf(recent, store, onOpen)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp, start = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // weight(1f): with the two icon buttons now on this row the count and the sort label ran together
             // into "3 books Recently read".
-            Text(
-                pluralStringResource(R.plurals.books_count, shown.size, shown.size),
-                style = KType.small, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false,
-                modifier = Modifier.weight(1f),
-            )
+            // The count is the way into the reading record: it is the one line on the screen that is already
+            // about the same thing, and a fourth circle in the header was a button whose subject you had to
+            // guess. The glyph says the number opens. Always here, even before the first week of reading, so
+            // the door does not appear one day and not the next.
+            Row(
+                Modifier.weight(1f).heightIn(min = Dim.tap.dp).clickable(role = Role.Button) {
+                    haptics.tick(); statsOpen = true
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.books_count, shown.size, shown.size),
+                    style = KType.small, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false,
+                    // fill = false: the glyph then follows the words instead of sitting at the far right of
+                    // the cell, where it read as a prefix to the sort label beside it.
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    Icons.Default.Insights, stringResource(R.string.s_your_reading),
+                    tint = K.dim, modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                )
+            }
             // A Box stacks its children: the reverse arrow is a sibling of the menu anchor, not inside it,
             // or it would overlay the sort label.
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -92,7 +92,9 @@ class Library(private val ctx: Context, private val store: Store, private val re
         // Older location-hashed entry for this exact file: upgrade it in place, keeping mark and position.
         if (contentId != null && store.get(legacyId) != null) {
             migrateId(legacyId, contentId, uri, folder)
-            return@withContext store.get(contentId)!!
+            // Not !!: a remove on another screen between the two lookups must not crash the import. The book
+            // is rebuilt from the file below when the record has gone.
+            store.get(contentId)?.let { return@withContext it }
         }
 
         val pub = readium.open(uri)
@@ -146,11 +148,12 @@ class Library(private val ctx: Context, private val store: Store, private val re
         }
     }
 
-    /** L-02: picker import. Keeps the grant so the book can be reopened later. */
+    /**
+     * L-02: picker import. The grant is not kept: this copy is the book from here on, so a persistable
+     * permission would be a URI the app never opens again - held against the app's grant budget, and a dead
+     * path into another app's storage. The read grant from the picker lasts long enough for the copy.
+     */
     suspend fun importPicked(uri: Uri): Book {
-        runCatching {
-            ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         // A picked file's permission belongs to this install: after a reinstall or a restore of records only,
         // the record points at an uri nothing can open. Keep our own copy, as "Open with" does.
         return importShared(uri)
@@ -195,14 +198,16 @@ class Library(private val ctx: Context, private val store: Store, private val re
      * book, and only for records that do not already resolve.
      */
     private fun relinkOwnedCopies(): Set<String> {
-        val copies = store.copiesDir.listFiles()?.associateBy { it.name } ?: return emptySet()
+        // Every file under imported/, including the wifi/ folder an upload lands in - a record that lost its
+        // path knows only its last segment, so the lookup is by name either way.
+        val copies = store.copiesDir.walkTopDown().filter { it.isFile }.associateBy { it.name }
         val aliveIds = HashSet<String>()
         var changed = false
         for (b in store.books.value) {
             if (b.broken) continue
             val u = b.uri.toUri()
             // Fast path first: our own copy, checked with one stat and no provider round trip.
-            val ours = u.scheme == "file" && u.path?.let { File(it).parentFile == store.copiesDir } == true
+            val ours = u.scheme == "file" && u.path?.let { store.isOwnCopy(File(it)) } == true
             val alive = if (ours) File(u.path!!).exists()
                         else if (u.scheme == "file") u.path?.let { File(it).exists() } == true
                         else DocumentFile.fromSingleUri(ctx, u)?.exists() == true
@@ -348,7 +353,15 @@ class Library(private val ctx: Context, private val store: Store, private val re
             val cover = store.coverFile(b.id)
             if (!thumb.exists() && cover.exists()) {
                 runCatching {
-                    val bmp = android.graphics.BitmapFactory.decodeFile(cover.path) ?: return@forEach
+                    // Bounds first, then a power-of-two sample. A 3000px cover is 36 MB as ARGB_8888, and this
+                    // pass exists only to write a 320px JPEG: decoding it whole once per book is how a large
+                    // library runs out of heap in the background. Same shape as ui/kit/Cover.decodeCover.
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(cover.path, bounds)
+                    val sample = thumbSample(bounds.outWidth)
+                    val bmp = android.graphics.BitmapFactory.decodeFile(
+                        cover.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample },
+                    ) ?: return@forEach
                     writeThumb(bmp, thumb)
                     bmp.recycle()
                 }
@@ -407,3 +420,17 @@ internal fun sweepIsDue(
  */
 internal fun metaQueue(books: List<Book>, limit: Int = Int.MAX_VALUE): List<Book> =
     books.asSequence().filter { !it.metaRead && !it.broken && !it.missing }.take(limit).toList()
+
+/** The width writeThumb renders at. The backfill decodes no larger than this, and no smaller either. */
+internal const val THUMB_WIDTH = 320
+
+/**
+ * The power-of-two sample BitmapFactory needs so a cover decodes to about [THUMB_WIDTH] wide. 1 for a cover
+ * already at the target size, and 1 for a bounds decode that failed - there is nothing to gain by halving a
+ * width of zero. Split out of the backfill so the arithmetic can be checked without a Bitmap.
+ */
+internal fun thumbSample(width: Int): Int {
+    var sample = 1
+    while (width / (sample * 2) >= THUMB_WIDTH) sample *= 2
+    return sample
+}

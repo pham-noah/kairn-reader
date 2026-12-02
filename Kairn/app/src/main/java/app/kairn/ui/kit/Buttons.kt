@@ -34,14 +34,14 @@ import app.kairn.ui.theme.solidSurface
 
 enum class KButtonStyle { Primary, Secondary, Danger, Ghost }
 
-/** Button: pill, 50dp tall (40dp small), full width unless [small]. */
+/** Button: 14dp radius, 50dp tall (40dp small), full width unless [small]. */
 @Composable
 fun KButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     style: KButtonStyle = KButtonStyle.Primary, small: Boolean = false,
     icon: ImageVector? = null, enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(Dim.radiusBtn.dp)
     val (bg, fg, border) = when (style) {
         KButtonStyle.Primary -> Triple(A.accent, A.ink, null)
         KButtonStyle.Secondary -> Triple(if (glass) Color.Transparent else K.surf2, K.txt, if (glass) Glass.hairline else K.line)
@@ -54,9 +54,11 @@ fun KButton(
         .then(if (small) Modifier.minimumInteractiveComponentSize() else Modifier)
     val surface =
         when {
-            glass && style == KButtonStyle.Primary -> base.glassSurface(shape, fill = A.accent.copy(alpha = .92f), elevation = 10.dp, hairline = Color(0x59FFFFFF))
-            glass && style == KButtonStyle.Secondary -> base.glassSurface(shape, fill = Glass.fill, elevation = 5.dp)
-            glass && style == KButtonStyle.Danger -> base.glassSurface(shape, fill = K.danger.copy(alpha = .16f), elevation = 5.dp, hairline = K.danger.copy(alpha = .30f))
+            // The primary action is the accent itself: a flat fill, no glow under it and no white outline on
+            // it. It is already the brightest thing on the screen, which is the whole reason it can be flat.
+            style == KButtonStyle.Primary -> base.clip(shape).background(A.accent)
+            glass && style == KButtonStyle.Secondary -> base.glassSurface(shape, fill = Glass.fill)
+            glass && style == KButtonStyle.Danger -> base.glassSurface(shape, fill = K.danger.copy(alpha = .16f), hairline = K.danger.copy(alpha = .30f))
             style == KButtonStyle.Secondary -> base.solidSurface(shape, fill = K.surf2, elevation = 4.dp)
             else -> base.clip(shape).background(bg).then(if (border != null) Modifier.border(BorderStroke(1.dp, border), shape) else Modifier)
         }
@@ -95,7 +97,7 @@ fun KIconButton(
         Box(
             Modifier.size(size.dp).pressFeedback(interaction, pressedScale = 0.90f).clip(CircleShape)
                 .then(
-                    if (bordered && glass) Modifier.glassSurface(CircleShape, fill = Glass.fill, elevation = 5.dp)
+                    if (bordered && glass) Modifier.glassSurface(CircleShape, fill = Glass.fill)
                     else if (bordered) Modifier.solidSurface(CircleShape, elevation = 3.dp)
                     else Modifier
                 )

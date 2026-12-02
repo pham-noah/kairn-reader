@@ -119,4 +119,18 @@ class OpdsTest {
         val summary = Opds.parse(xml, base)!!.entries[1].summary!!
         assertTrue(summary.length <= 400)
     }
+
+    /**
+     * A redirect used to be followed by HttpURLConnection itself, which re-sends every header - so a catalog
+     * could answer 302 to a host of its choosing and read the password the reader typed for the first one.
+     * The credentials belong to the address he typed and to nothing else.
+     */
+    @Test
+    fun a_redirect_to_another_host_takes_the_password_with_it_only_as_far_as_the_door() {
+        val asked = "192.168.1.5"
+        assertEquals("the host he typed", "noah" to "hunter2", credentialsFor(asked, "http://192.168.1.5:8080/x", "noah", "hunter2"))
+        assertEquals("an upgrade on the same host keeps them", "noah" to "hunter2", credentialsFor(asked, "https://192.168.1.5/opds", "noah", "hunter2"))
+        assertEquals("another host gets the request and not the password", null to null, credentialsFor(asked, "http://evil.example/opds", "noah", "hunter2"))
+        assertEquals("no user, nothing to send", null to null, credentialsFor(asked, "http://192.168.1.5/opds", null, "hunter2"))
+    }
 }

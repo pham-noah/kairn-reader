@@ -58,7 +58,7 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
                     Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         listOf(R.string.s_bullet_no_account, R.string.s_bullet_airplane, R.string.s_bullet_free).forEach {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, null, tint = A.accent, modifier = Modifier.size(20.dp)); Text(stringResource(it), fontWeight = FontWeight.SemiBold, color = K.txt)
+                                Icon(Icons.Default.Check, null, tint = A.accent, modifier = Modifier.size(20.dp)); Text(stringResource(it), fontWeight = FontWeight.Medium, color = K.txt)
                             }
                         }
                     }
@@ -97,9 +97,11 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
 
 @Composable
 private fun Option(icon: ImageVector, title: String, desc: String) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).background(K.surf).border(1.dp, K.line, shape).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(A.accent.copy(alpha = .12f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = A.accent, modifier = Modifier.size(22.dp)) }
-        Column { Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = K.txt); Text(desc, style = KType.small) }
+        // The icon says which of the three ways this is; it does not need a tinted tile to say it. A coloured
+        // chip behind every icon is the part of a feature list that reads as a template.
+        Icon(icon, null, tint = K.mut, modifier = Modifier.size(24.dp))
+        Column { Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = K.txt); Text(desc, style = KType.small) }
     }
 }

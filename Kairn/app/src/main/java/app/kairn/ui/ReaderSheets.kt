@@ -323,7 +323,7 @@ internal fun ContentsSheet(pub: Publication?, current: String?, onGo: (Locator) 
         return
     }
     KCard { LazyColumn(Modifier.heightIn(max = 520.dp), state = state) {
-        items(flat.size) { i ->
+        items(flat.size, key = { flat[it].first.href.toString() }) { i ->
             val (l, d) = flat[i]
             val isHere = here != null && ReaderLogic.chapterKey(l.href.toString()) == here
             if (i > 0) HorizontalDivider(color = K.line)
@@ -361,7 +361,9 @@ internal fun SearchSheet(
             else -> pluralStringResource(R.plurals.matches_found, results.size, results.size)
         }
         Text(note, style = KType.small, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        LazyColumn { items(results.size) { i ->
+        // Keyed by where the hit sits in the book, not by its row: "show more" appends, and a positional key
+        // would make every row below the new page a different item.
+        LazyColumn { items(results.size, key = { i -> val l = results[i]; l.href.toString() + "#" + (l.locations.progression ?: 0.0) }) { i ->
             val l = results[i]
             // Which chapter a hit is in: a snippet alone does not tell you where you would land.
             val here = chapterTitles[l.href.toString()] ?: chapterTitles[l.href.toString().substringAfterLast('/')]

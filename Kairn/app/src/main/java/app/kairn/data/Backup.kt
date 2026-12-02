@@ -20,7 +20,11 @@ class Backup(private val ctx: Context, private val store: Store) {
             runCatching {
                 store.flush()                       // queued writes must be on disk before we zip them
                 val files = store.root.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.toMutableList()
-                if (includeBookFiles) files += store.copiesDir.listFiles().orEmpty()
+                // Everything under imported/, not just its top level: a Wi-Fi upload lives in imported/wifi/,
+                // and zipping only the top level gave an archive whose records pointed at a file it did not
+                // hold. Restore already maps "imported/<sub>/<name>" back to the same subfolder.
+                if (includeBookFiles) files += store.copiesDir.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }
+
                 val out = ctx.contentResolver.openOutputStream(dest, "w")
                     ?: error(ctx.getString(R.string.s_backup_cannot_open))
                 out.use { raw ->
@@ -29,7 +33,7 @@ class Backup(private val ctx: Context, private val store: Store) {
                             // Forward slashes always: an archive is a format, and the restore path matches on
                             // "data/books/". A backslash from a non-Android JVM would be read as a foreign zip.
                             val rel = if (f.startsWith(store.root)) "data/" + f.relativeTo(store.root).path.replace(File.separatorChar, '/')
-                                      else "imported/" + f.name
+                                      else "imported/" + f.relativeTo(store.copiesDir).path.replace(File.separatorChar, '/')
                             zip.putNextEntry(ZipEntry(rel))
                             if (f.name == "settings.json") {
                                 // A catalog password stays on this phone: the zip may be copied to a computer,
@@ -39,7 +43,7 @@ class Backup(private val ctx: Context, private val store: Store) {
                                 f.inputStream().use { it.copyTo(zip) }
                             }
                             zip.closeEntry()
-                            onProgress((i + 1f) / files.size)
+                            onProgress((i + 1f) / files.size.coerceAtLeast(1))
                         }
                     }
                 }
@@ -85,19 +89,32 @@ class Backup(private val ctx: Context, private val store: Store) {
                 try {
                     // No pre-delete: a replace removes the records the archive does not hold only after it has
                     // been read whole, so a failure in the middle leaves the library untouched.
+                    // Deferred record merges, and when each side read a book - collected as the archive is read.
+                    val pendingRecords = ArrayList<Triple<File, ByteArray, Long>>()
+                    val archivedReadAt = HashMap<String, Long>()
                     java.util.zip.ZipFile(scratch).use { zip ->
                         for (e in zip.entries()) {
                             val name = e.name
                             if (e.isDirectory || name.contains("..")) continue
                             when {
-                                name.startsWith("data/books/") ->
-                                    mergeBook(File(store.root, name.removePrefix("data/")), zip.getInputStream(e).use { it.readBytes() }, replace, store::writeFile)
-                                // The reading position lives in its own file. A MERGE keeps the newer one: the
-                                // records above are merged by lastRead, so writing an old sidecar over a newer
-                                // one would put every book back where the backup left it.
-                                name.startsWith("data/pos/") ->
-                                    mergePositionJson(File(store.root, name.removePrefix("data/")),
-                                        String(zip.getInputStream(e).use { it.readBytes() }), replace, store::writeFile)
+                                name.startsWith("data/books/") -> {
+                                    val target = File(store.root, name.removePrefix("data/"))
+                                    val bytes = zip.getInputStream(e).use { it.readBytes() }
+                                    if (replace) mergeBook(target, bytes, true, store::writeFile)
+                                    // A MERGE waits for the sidecars - see below. Reading edits the sidecar,
+                                    // never the record, so the records alone cannot say which phone read the
+                                    // book last, and two records that both say lastRead = 0 hand the merge to
+                                    // this phone for a book that was read on the other one.
+                                    else pendingRecords += Triple(target, bytes, readAt(store.posFile(target.nameWithoutExtension)))
+                                }
+                                // The reading position lives in its own file. A MERGE keeps the newer one, so
+                                // writing an old sidecar over a newer one would put every book back where the
+                                // backup left it.
+                                name.startsWith("data/pos/") -> {
+                                    val archived = String(zip.getInputStream(e).use { it.readBytes() })
+                                    archivedReadAt[File(name).nameWithoutExtension] = readAt(archived)
+                                    mergePositionJson(File(store.root, name.removePrefix("data/")), archived, replace, store::writeFile)
+                                }
                                 // Merge keeps the settings on this phone; it only adopts the backup's when there
                                 // are none (a fresh install restoring onto an empty app).
                                 name == "data/settings.json" -> {
@@ -120,6 +137,11 @@ class Backup(private val ctx: Context, private val store: Store) {
                                     if (!target.exists()) unzipInto(zip, e, target)
                                 }
                             }
+                        }
+                        // Every sidecar is in place now, so each record can be merged against the time the
+                        // archive's side of it was last read. Same rule as before, with the right clock.
+                        for ((target, bytes, mineAt) in pendingRecords) {
+                            mergeBook(target, bytes, false, store::writeFile, mineAt, archivedReadAt[target.nameWithoutExtension] ?: 0L)
                         }
                     }
                     if (replace) {
@@ -150,6 +172,9 @@ class Backup(private val ctx: Context, private val store: Store) {
 
     /** One entry written atomically to [target], streamed so a book file is never held in memory. */
     private fun unzipInto(zip: java.util.zip.ZipFile, e: ZipEntry, target: File) {
+        // A book file can sit in a subfolder of imported/ (a Wi-Fi upload), and the target's folder is only
+        // created by the import that first put it there - on a fresh install it does not exist yet.
+        target.parentFile?.mkdirs()
         val tmp = File(target.parentFile, target.name + ".tmp")
         zip.getInputStream(e).use { i -> tmp.outputStream().use { i.copyTo(it) } }
         if (!tmp.renameTo(target)) { runCatching { target.delete() }; tmp.renameTo(target) }
@@ -176,6 +201,9 @@ internal fun mergeBook(
     bytes: ByteArray,
     replace: Boolean,
     write: (File, String) -> Unit = { f, t -> Store.writeAtomic(f, t) },
+    /** When each side was last read, from the sidecars; -1 falls back to the record's own lastRead. */
+    mineReadAt: Long = -1,
+    theirsReadAt: Long = -1,
 ) {
     // Through the queued atomic writer even here: a truncated record is dropped by reload() without a word.
     if (replace || !target.exists()) { write(target, String(bytes)); return }
@@ -185,7 +213,11 @@ internal fun mergeBook(
         if (mine == null && theirs != null) write(target, String(bytes))   // ours unusable: take theirs
         return                                                        // theirs unusable: keep ours
     }
-    val newer = if (theirs.lastRead > mine.lastRead) theirs else mine
+    // Which side read the book last is written in its sidecar and nowhere else, so the caller may hand in
+    // those times. Without them the record's own lastRead decides, as it always did.
+    val mineAt = if (mineReadAt >= 0) mineReadAt else mine.lastRead
+    val theirsAt = if (theirsReadAt >= 0) theirsReadAt else theirs.lastRead
+    val newer = if (theirsAt > mineAt) theirs else mine
     val marks = (mine.marks + theirs.marks).distinctBy { it.id }   // never lose a note
     write(target, newer.copy(
         marks = marks,
@@ -199,6 +231,14 @@ internal fun mergeBook(
  * keeps whichever side read more recently, the same rule [mergeBook] applies to the record itself.
  * Top level so a JVM test can call it without a Context.
  */
+/** The lastRead a position sidecar records, 0 when there is none or it will not parse. */
+internal fun readAt(sidecar: File): Long =
+    runCatching { JSONObject(sidecar.readText()).optLong("lastRead") }.getOrDefault(0L)
+
+/** The same, for sidecar text that has not been written to disk yet. */
+internal fun readAt(sidecarJson: String): Long =
+    runCatching { JSONObject(sidecarJson).optLong("lastRead") }.getOrDefault(0L)
+
 internal fun mergePositionJson(
     target: File,
     archived: String,
@@ -222,6 +262,9 @@ internal fun mergePositionJson(
 internal fun isKairnBackup(names: List<String>?): Boolean =
     names != null &&
         names.none { it.contains("..") } &&
+        // books/ or settings.json, because those are what write() always puts there: an empty library still
+        // has a settings.json. A covers-only or pos-only archive restores nothing, and a replace built on it
+        // would prune the whole library.
         names.any { it.startsWith("data/books/") || it == "data/settings.json" }
 
 /**
@@ -242,20 +285,30 @@ internal fun zipEntryNames(input: InputStream, limit: Int = 5000): List<String>?
  * the size and CRC recorded for it. A killed or full-disk backup fails this, which is what makes a replace
  * restore safe to start.
  */
-internal fun zipContents(file: File, limit: Int = 5000): List<ZipEntry> = java.util.zip.ZipFile(file).use { zip ->
-    val out = ArrayList<ZipEntry>()
-    val buf = ByteArray(8192)
-    for (e in zip.entries()) {
-        if (out.size >= limit) break
-        out += e
-        if (e.isDirectory) continue
-        val crc = java.util.zip.CRC32()
-        var total = 0L
-        zip.getInputStream(e).use { s -> while (true) { val n = s.read(buf); if (n < 0) break; crc.update(buf, 0, n); total += n } }
-        if (total != e.size || crc.value != e.crc) throw java.util.zip.ZipException("${e.name} is incomplete")
+internal fun zipContents(file: File, limit: Int = 5000, maxBytes: Long = MAX_BACKUP_BYTES): List<ZipEntry> =
+    java.util.zip.ZipFile(file).use { zip ->
+        val out = ArrayList<ZipEntry>()
+        val buf = ByteArray(8192)
+        var seen = 0L
+        for (e in zip.entries()) {
+            if (out.size >= limit) break
+            out += e
+            if (e.isDirectory) continue
+            // The walk decompresses every entry, so its cost is the archive's expanded size, not its size on
+            // disk. A few hundred megabytes of library is honest; a zip that claims gigabytes is not, and it
+            // must not be the app that finds out.
+            seen += e.size.coerceAtLeast(0)
+            if (seen > maxBytes) throw java.util.zip.ZipException("this archive is larger than a library")
+            val crc = java.util.zip.CRC32()
+            var total = 0L
+            zip.getInputStream(e).use { s -> while (true) { val n = s.read(buf); if (n < 0) break; crc.update(buf, 0, n); total += n } }
+            if (total != e.size || crc.value != e.crc) throw java.util.zip.ZipException("${e.name} is incomplete")
+        }
+        out
     }
-    out
-}
+
+/** Two gigabytes, which is several thousand books: past this a "backup" is not one, whatever its name says. */
+internal const val MAX_BACKUP_BYTES = 2L * 1024 * 1024 * 1024
 
 /** A-03: annotations as Markdown. */
 fun Book.annotationsMarkdown(): String = buildString {

@@ -29,7 +29,7 @@ import app.kairn.ui.theme.solidWell
 
 @Composable
 fun KCard(modifier: Modifier = Modifier, padding: Int = 0, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(if (glass) 26.dp else Dim.card.dp)
+    val shape = RoundedCornerShape(Dim.card.dp)
     val surface = if (glass) modifier.fillMaxWidth().glassSurface(shape)
                   else modifier.fillMaxWidth().solidSurface(shape)
     Column(surface.padding(padding.dp), content = content)
@@ -89,13 +89,13 @@ fun KField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modif
         if (label != null) Text(label, style = KType.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp))
         OutlinedTextField(
             value, onChange,
-            if (glass) Modifier.fillMaxWidth().glassWell(RoundedCornerShape(if (leading != null && singleLine) 999.dp else Dim.field.dp))
+            if (glass) Modifier.fillMaxWidth().glassWell(RoundedCornerShape(Dim.field.dp))
             else Modifier.fillMaxWidth().heightIn(min = 46.dp),
             singleLine = singleLine, minLines = minLines,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard),
             placeholder = { Text(placeholder, color = K.dim) },
             leadingIcon = leading?.let { { Icon(it, null, tint = K.dim) } },
-            shape = RoundedCornerShape(if (leading != null && singleLine) 999.dp else Dim.field.dp),
+            shape = RoundedCornerShape(Dim.field.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = if (glass) Color.Transparent else K.bg,
                 unfocusedContainerColor = if (glass) Color.Transparent else K.bg,

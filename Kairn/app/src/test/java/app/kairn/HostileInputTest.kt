@@ -11,6 +11,7 @@ import app.kairn.data.WifiTransfer
 import app.kairn.data.freeCopyName
 import app.kairn.data.mergePositionJson
 import app.kairn.data.isKairnBackup
+import app.kairn.data.zipContents
 import app.kairn.data.zipEntryNames
 import app.kairn.ui.ReaderLogic
 import org.json.JSONArray
@@ -151,6 +152,17 @@ class HostileInputTest {
     }
 
     // ---------- backup zip ----------
+
+    @Test fun an_archive_larger_than_a_library_is_refused_before_it_is_walked() {
+        val f = File(Files.createTempDirectory("kairn-bigzip").toFile(), "big.zip")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("data/books/a.json")); z.write("{}".toByteArray()); z.closeEntry()
+        }
+        assertEquals(1, zipContents(f, maxBytes = 1_000_000).size)
+        // The walk decompresses every entry, so a ceiling on the declared sizes is what stops it early.
+        val refused = runCatching { zipContents(f, maxBytes = 1) }
+        assertTrue("a zip past the ceiling was walked anyway", refused.isFailure)
+    }
 
     @Test fun a_truncated_zip_is_not_a_kairn_backup() {
         val junk = ByteArray(4096) { (it % 251).toByte() }

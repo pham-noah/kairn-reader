@@ -59,9 +59,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 
 /**
- * Chip: 44dp pill; selected = light fill with dark ink.
+ * Chip: 44dp, 10dp radius; selected = light fill with dark ink.
  *
- * [centered] is for chips that share a row by weight rather than by their own width, where a naturally sized pill
+ * [centered] is for chips that share a row by weight rather than by their own width, where a naturally sized chip
  * would leave the label hanging at its left edge. It centres the label and count as one group and drops the
  * padding to 10dp, which is what lets three of them hold Want / Reading / Finished on one 411dp line.
  */
@@ -70,17 +70,17 @@ fun KChip(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null,
     centered: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(Dim.radiusChip.dp)
     val surface =
-        if (glass && selected) Modifier.glassSurface(shape, fill = Color(0xEBF0F4F6), elevation = 5.dp, hairline = Color(0x40FFFFFF))
-        else if (glass) Modifier.glassSurface(shape, fill = Glass.fill, elevation = 4.dp)
+        if (glass && selected) Modifier.glassSurface(shape, fill = Color(0xEBF0F4F6), hairline = Color(0x40FFFFFF))
+        else if (glass) Modifier.glassSurface(shape, fill = Glass.fill)
         else Modifier.solidSurface(shape, fill = if (selected) K.txt else K.surf, elevation = 3.dp)
     val interaction = remember { MutableInteractionSource() }
     // Chips had no haptics at all: nine call sites fired and this one, the control the library is made of, was
     // silent. A filter chip that changes what the shelf holds is at least the event a button's tick is for.
     val haptics = rememberHaptics()
     Row(
-        modifier.heightIn(min = 48.dp).then(surface).pressFeedback(interaction, pressedScale = 0.95f)
+        modifier.heightIn(min = Dim.tap.dp).then(surface).pressFeedback(interaction, pressedScale = 0.95f)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = { haptics.tick(); onClick() })
             .semantics { this.selected = selected }
             .padding(horizontal = if (centered) 10.dp else 14.dp),
@@ -98,10 +98,10 @@ fun KChip(
     }
 }
 
-/** Segmented control: pill track with a mint selected segment. */
+/** Segmented control: 12dp track with a stepped selected segment. */
 @Composable
 fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(12.dp)
     val seg = modifier.fillMaxWidth().clip(shape).padding(3.dp)
     val track = if (glass) seg.background(Glass.well) else seg.background(K.bg).border(1.dp, K.line, shape)
     Row(track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -109,7 +109,7 @@ fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             val on = i == selected
             val segInteraction = remember { MutableInteractionSource() }
             Box(
-                Modifier.weight(1f).heightIn(min = Dim.tap.dp).clip(shape)
+                Modifier.weight(1f).heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
                     .pressFeedback(segInteraction, pressedScale = 0.97f)
                     .then(if (on) Modifier.background(if (glass) Color(0x33FFFFFF) else A.accent) else Modifier)
                     .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on },
@@ -131,7 +131,7 @@ fun KOptionTile(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     height: Int = 60, preview: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(Dim.radiusRow.dp)
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
     Column(
@@ -167,7 +167,7 @@ fun KOptionTile(
 fun KAmbientSwatch(ambient: Ambient, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // 2.2x the backdrop's own alphas: 20% colour over 44dp of screen is a smudge, and the swatch has one job -
     // telling four washes apart.
-    val blooms = remember(ambient) { Glass.blooms(ambient, 2.2f) }
+    val blooms = remember(ambient) { Glass.blooms(ambient, 2.2f / Glass.WASH) }   // the swatch shows the recipe at full strength
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier.heightIn(min = Dim.tap.dp).pressFeedback(interaction, pressedScale = 0.94f)

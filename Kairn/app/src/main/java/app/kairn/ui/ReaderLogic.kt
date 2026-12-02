@@ -253,12 +253,15 @@ object ReaderLogic {
      * Releasing used to drop the dragged value immediately and fall back to `bookProgress`, which is only written
      * when the *new* locator arrives - so every seek snapped the knob back to where it started and then jumped
      * forward a moment later, once per drag. The release value is held until progress moves off the value it had
-     * when the thumb went down, or until the caller's timeout, whichever comes first.
+     * when the thumb went down, or until the caller's timeout, whichever comes first. A release at the value the
+     * book already has is not held at all: the reader will not write a new locator for a seek to where it already
+     * is, so there is nothing to wait for.
      */
     fun seekValue(dragging: Float?, released: Float?, progress: Float): Float = dragging ?: released ?: progress
 
     /** True while a released seek is still waiting for the reader to land: no new locator has been written yet. */
-    fun seekHeld(released: Float?, base: Float, progress: Float): Boolean = released != null && progress == base
+    fun seekHeld(released: Float?, base: Float, progress: Float): Boolean =
+        released != null && released != base && progress == base
 
     /**
      * Last path segment with any fragment dropped. A TOC href is relative to its own entry ("ch03.xhtml")
@@ -266,4 +269,12 @@ object ReaderLogic {
      */
     fun chapterKey(href: String?): String? =
         href?.substringBefore('#')?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+
+    /**
+     * Whether a figure for "this chapter" can describe the position the bar is showing. It can when the bar is
+     * not showing a position at all, and when that position is in the chapter on screen; it cannot when a thumb
+     * has carried the bar into another chapter, because the word count and the progress held are that one's.
+     */
+    fun chapterFigureApplies(previewHref: String?, hereHref: String?): Boolean =
+        previewHref == null || (chapterKey(hereHref) != null && chapterKey(previewHref) == chapterKey(hereHref))
 }

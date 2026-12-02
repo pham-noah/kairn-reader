@@ -30,6 +30,19 @@ class Store private constructor(val root: File, val copiesDir: File) {
 
     init { copiesDir.mkdirs() }        // a constructor param, so nothing else creates it
 
+    /**
+     * True when [file] is a copy this app made: inside [copiesDir] or a subfolder of it (Wi-Fi uploads land in
+     * `copiesDir/wifi/`). Compared on canonical paths, so `imported/../` cannot pass. One rule for the three
+     * places that need it - remove, backup and relink - because three private versions of it is how the Wi-Fi
+     * copies ended up neither backed up nor deleted.
+     */
+    fun isOwnCopy(file: File): Boolean = runCatching {
+        val root = copiesDir.canonicalFile
+        val f = file.canonicalFile
+        f != root && f.path.startsWith(root.path + File.separator)
+    }.getOrDefault(false)
+
+
     val books = MutableStateFlow<List<Book>>(emptyList())
     val settings = MutableStateFlow(AppSettings())
     /** DS-02: minutes read per day. Kept out of settings.json so an old record never fights a new one. */
@@ -259,11 +272,20 @@ class Store private constructor(val root: File, val copiesDir: File) {
     fun remove(id: String) {
         // Ids become file names a few lines down: one that is not ours must never reach the delete.
         if (!Book.isSafeId(id)) return
+        // The EPUB is part of the book, but it lives outside data/. Read the uri before the record goes, and
+        // delete the copy only when it is one this app made: a record pointing at the user's own file must
+        // never take that file with it.
+        val copy = books.value.firstOrNull { it.id == id }?.uri
+            ?.let { runCatching { java.net.URI(it) }.getOrNull() }
+            ?.takeIf { it.scheme == "file" && it.path != null }
+            ?.let { File(it.path) }
+            ?.takeIf { isOwnCopy(it) }
         // Before the records go: a listener that needs the old record can still read it.
         synchronized(removalListeners) { removalListeners.toList() }.forEach { it.onRemoved(id) }
         books.update { l -> l.filterNot { it.id == id } }
         // Queued like writes, so a pending older write for the same file cannot bring it back.
         for (f in listOf(File(booksDir, "$id.json"), posFile(id), coverFile(id), thumbFile(id), castFile(id))) enqueue(f) { f.delete() }
+        copy?.let { c -> enqueue(c) { c.delete() } }
     }
 
     /**
@@ -305,7 +327,14 @@ class Store private constructor(val root: File, val copiesDir: File) {
             // going, even when something occupies the temporary file's path.
             runCatching {
                 val tmp = File(target.parentFile, target.name + ".tmp")
-                tmp.writeText(text)
+                // Synced before the rename: the move is atomic against a crash, but the bytes are still in the
+                // page cache, and a power cut can leave a correctly-named file full of zeros. Cheap - these are
+                // kilobyte records - and it is the difference between "atomic" and "atomic and durable".
+                java.io.FileOutputStream(tmp).use { out ->
+                    out.write(text.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                    out.fd.sync()
+                }
                 // ATOMIC_MOVE replaces the target in one step: the old record is never truncated before the
                 // new one is complete, and a write that cannot land leaves the previous file untouched.
                 val moved = runCatching {

@@ -126,9 +126,13 @@ fun CatalogScreen(
                 return@launch
             }
             // importShared copies the file into the app's own folder and gives it a content id, exactly as an
-            // "Open with" does; the cache copy is ours to delete.
-            val book = withContext(Dispatchers.IO) { library.importShared(android.net.Uri.fromFile(dest)) }
-            withContext(Dispatchers.IO) { dest.delete() }
+            // "Open with" does; the cache copy is ours to delete - including when the screen goes away
+            // mid-download, which cancels this scope and would otherwise leave up to a gigabyte in the cache.
+            val book = try {
+                withContext(Dispatchers.IO) { library.importShared(android.net.Uri.fromFile(dest)) }
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { dest.delete() }
+            }
             downloading = null
             imported += 1
             onImported(imported)

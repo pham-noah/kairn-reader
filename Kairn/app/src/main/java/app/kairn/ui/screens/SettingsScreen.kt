@@ -702,15 +702,17 @@ internal fun ReadingDefaults(defaults: ReaderPrefs, onChange: (ReaderPrefs) -> U
  */
 @Composable
 private fun SurfacePreview(glassStyle: Boolean) {
-    // Full-strength wash inside the Glass tile: 150dp of screen would show the wash at its edges only, and then the
-    // one thing that separates the two tiles - colour behind and around the panel - would be invisible at this size.
-    Box(Modifier.fillMaxSize().ambientWash(if (glassStyle) 1.4f else SOLID_WASH)) {
+    // Wash at a preview's strength inside the Glass tile: 150dp of screen would show the tint at its edges only, and
+    // then the one thing that separates the two tiles - colour behind and around the panel - would be invisible at
+    // this size. Expressed against Glass.WASH so it scales with the backdrop.
+    Box(Modifier.fillMaxSize().ambientWash(if (glassStyle) 1.4f / Glass.WASH else SOLID_WASH)) {
         val shape = RoundedCornerShape(13.dp)
         // One card, inset from the tile's edges, because the difference is not the fill - it is that a Glass card
-        // floats on colour with a shadow under it and a Solid card sits flat inside a hairline.
+        // sits on colour with a hairline and a Solid card sits flat inside its own. Both call the real recipe, so
+        // the tile cannot drift from the surface the app draws.
         Box(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 12.dp).height(42.dp).then(
-                if (glassStyle) Modifier.glassSurface(shape, elevation = 8.dp)
+                if (glassStyle) Modifier.glassSurface(shape)
                 else Modifier.solidSurface(shape, elevation = 4.dp),
             ),
         )

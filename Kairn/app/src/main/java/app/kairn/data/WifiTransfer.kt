@@ -23,6 +23,9 @@ class WifiTransfer(
     private var thread: Thread? = null
     /** Wrong-address requests since the last good one; see [codeDelayMs]. */
     private val wrongCodes = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** A wall-clock deadline, not a per-connection sleep: the delay belongs to the door, not to the caller. */
+    @Volatile private var blockedUntil = 0L
     /** One worker per connection: a client that stalls must not hold up the next upload. */
     private var pool: java.util.concurrent.ExecutorService? = null
     private val live: MutableSet<Socket> = java.util.Collections.synchronizedSet(HashSet())
@@ -95,12 +98,22 @@ class WifiTransfer(
         }
     }
 
+    /** How long a wrong guess still has to wait, 0 when the last one has served its time. */
+    private fun blockedForMs(): Long = (blockedUntil - System.currentTimeMillis()).coerceAtLeast(0)
+
+    /**
+     * A wrong guess past the free run pushes one shared deadline further out. The deadline, not the caller, is
+     * where the wait lives: sixteen parallel sockets used to each serve their own, so the guesses ran sixteen
+     * abreast. Now they all answer at the same moment - and the right code is never made to wait at all, so a
+     * stranger on the LAN cannot lock him out of his own transfer page.
+     */
+    private fun noteWrongCode() {
+        val n = wrongCodes.incrementAndGet()
+        if (n >= LOCKOUT_AFTER) blockedUntil = System.currentTimeMillis() + codeDelayMs(n)
+    }
+
     private fun handle(client: Socket) {
         val input = BufferedInputStream(client.getInputStream())
-        // A four-digit code is the whole lock, so a wrong request waits once a run of them has failed; a
-        // mistyped address costs nothing.
-        val failed = wrongCodes.get()
-        if (failed >= LOCKOUT_AFTER) runCatching { Thread.sleep(codeDelayMs(failed)) }
         // A line that never ends (or a client that went away) is answered, not dropped: a browser shows
         // "connection reset" with nothing to explain it otherwise.
         val requestLine = readLine(input) ?: return respond(client, 400, TEXT, "Bad request")
@@ -117,15 +130,24 @@ class WifiTransfer(
             if (colon > 0) headers[line.substring(0, colon).trim().lowercase(Locale.US)] = line.substring(colon + 1).trim()
         }
 
+        // No wall here: the right code opens the page at any time, whether or not someone has been guessing.
+        // The wait belongs to the wrong guess itself, below.
+
         val path = target.substringBefore('?')
         when {
             method == "GET" && (path == "$prefix/" || path == prefix || (prefix.isEmpty() && path == "/")) -> {
-                wrongCodes.set(0)                        // the right address: a clean slate
+                wrongCodes.set(0); blockedUntil = 0     // the right address: a clean slate
                 respond(client, 200, HTML, PAGE)
             }
             method == "POST" && path == "$prefix/upload" -> receive(client, input, headers, target)
             else -> {
-                if (code != null && countsAsGuess(path)) wrongCodes.incrementAndGet()
+                if (code != null && countsAsGuess(path)) {
+                    noteWrongCode()
+                    // The answer to a guess is held back until the shared deadline, so guessing costs time even
+                    // from sixteen sockets at once. Still a 404, with nothing in it that says how close he was.
+                    val wait = blockedForMs()
+                    if (wait > 0) runCatching { Thread.sleep(wait) }
+                }
                 respond(client, 404, TEXT, "Not found")
             }
         }
@@ -146,7 +168,7 @@ class WifiTransfer(
         // leaving every later write (records, positions) to fail on a full disk.
         val free = dir.usableSpace
         if (free in 1 until length + MIN_FREE_BYTES) return respond(client, 507, TEXT, "Not enough space on the phone")
-        val dest = uniqueFile(dir, name)
+        val dest = uniqueFile(dir, name) ?: return respond(client, 507, TEXT, "Too many copies of that name")
         val ok = runCatching {
             dest.outputStream().use { out -> copyExactly(input, out, length) }
             dest.length() == length
@@ -155,7 +177,7 @@ class WifiTransfer(
             runCatching { dest.delete() }
             return respond(client, 500, TEXT, "The transfer failed")
         }
-        wrongCodes.set(0)
+        wrongCodes.set(0); blockedUntil = 0
         onFile(dest, dest.name)
         respond(client, 200, TEXT, "ok")
     }
@@ -206,14 +228,17 @@ class WifiTransfer(
          * Whether a wrong address is a guess at the code: a four-digit first segment. The browser's own
          * requests (/favicon.ico, /robots.txt) are wrong addresses too, and must not trip the throttle.
          */
-        internal fun countsAsGuess(path: String): Boolean = Regex("^/\\d{4}(/|$)").matches(path)
+        internal fun countsAsGuess(path: String): Boolean = Regex("^/\\d{4,6}(/|$)").matches(path)
 
         /**
-         * How long a wrong request is made to wait, so a four-digit code cannot be walked through in a minute.
-         * Zero for the first [LOCKOUT_AFTER] attempts: a reader who mistypes the address is not punished.
+         * How long a wrong guess is made to wait, so a four-digit code cannot be walked through in a minute.
+         * Zero for the first [LOCKOUT_AFTER] guesses: a reader who mistypes the address is not punished.
+         * Doubling, because the wait must outrun the attacker's parallelism: a flat two-second cap, sixteen
+         * sockets wide, is 10 000 codes in twenty minutes; one minute a guess is ten hours.
          */
         internal fun codeDelayMs(failures: Int): Long =
-            if (failures < LOCKOUT_AFTER) 0L else minOf(2_000L, 100L * (failures - LOCKOUT_AFTER + 1))
+            if (failures < LOCKOUT_AFTER) 0L
+            else minOf(60_000L, 1_000L shl (failures - LOCKOUT_AFTER).coerceIn(0, 6))
         /** Concurrent connections. A phone serves one browser; this is slack for parallel uploads, not a limit to hit. */
         private const val MAX_CONNECTIONS = 16
         private const val MAX_BYTES = 512L * 1024 * 1024
@@ -253,12 +278,21 @@ class WifiTransfer(
             java.net.URLDecoder.decode(s, "UTF-8")
         }.getOrDefault(s)
 
-        private fun uniqueFile(dir: File, name: String): File {
+        /**
+         * Reserves the name it returns. `exists()` followed by `outputStream()` is a race: two uploads of the
+         * same file both saw an empty slot, both wrote, and the library ended up with one file and two records
+         * each claiming a size that matched whatever survived. createNewFile() is atomic, so the loser moves on
+         * to the next name instead of interleaving.
+         */
+        private fun uniqueFile(dir: File, name: String): File? {
             val base = name.removeSuffix(".epub")
-            var candidate = File(dir, name)
-            var i = 2
-            while (candidate.exists()) { candidate = File(dir, "$base-$i.epub"); i++ }
-            return candidate
+            var i = 1
+            while (i < 1000) {
+                val candidate = File(dir, if (i == 1) name else "$base-$i.epub")
+                if (runCatching { candidate.createNewFile() }.getOrDefault(false)) return candidate
+                i++
+            }
+            return null
         }
 
         private fun statusText(code: Int) = when (code) {

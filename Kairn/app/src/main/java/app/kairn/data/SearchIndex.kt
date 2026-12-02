@@ -88,7 +88,17 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
                 val root = JSONObject()
                     .put("meta", JSONObject().put("size", size).put("mtime", mtime).put("v", 1))
                     .put("chapters", JSONArray(chapters.map { JSONObject().put("href", it.href).put("title", it.title).put("text", it.text) }))
-                GZIPOutputStream(fileFor(book.id).outputStream().buffered()).use { it.write(root.toString().toByteArray()) }
+                // Written beside itself and renamed, the way PositionsCache does it: a kill in the middle of a
+                // book's dump used to leave a gzip that only failed when that book was next searched.
+                val target = fileFor(book.id)
+                val tmp = File(dir, target.name + ".tmp")
+                GZIPOutputStream(tmp.outputStream().buffered()).use { it.write(root.toString().toByteArray()) }
+                val moved = runCatching {
+                    java.nio.file.Files.move(tmp.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                }.isSuccess || tmp.renameTo(target)
+                if (!moved) { tmp.delete(); return@runCatching false }
                 true
             } finally {
                 pub.close()

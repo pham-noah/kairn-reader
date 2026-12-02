@@ -62,6 +62,36 @@ class WifiTransferTest {
         )
     }
 
+    /**
+     * The wait belongs to the wrong guess, not to the caller. Slept inside each connection, sixteen sockets
+     * bought sixteen guesses at once and ten thousand codes were walkable in about twenty minutes; the shared
+     * deadline makes every one of them answer at the same moment. The right code is never held back, so a
+     * stranger guessing on the LAN cannot shut him out of his own transfer page.
+     */
+    @Test fun a_wrong_guess_past_the_free_run_serves_the_wait_and_the_right_one_does_not() = withServer(code = "4821") { wifi, _, _ ->
+        for (i in 1..20) {
+            val wrong = "/9" + i.toString().padStart(3, '0')
+            assertEquals(404, request(wifi.port, "GET $wrong HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").first)
+        }
+        // The twenty-first guess is a hundred milliseconds of somebody's time, and no more than that.
+        val t0 = System.currentTimeMillis()
+        assertEquals(404, request(wifi.port, "GET /9000 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").first)
+        val waited = System.currentTimeMillis() - t0
+        assertTrue("a guess after the free run took ${waited}ms", waited >= 80)
+
+        // The right address opens the page straight away, and the run resets behind it.
+        val t1 = System.currentTimeMillis()
+        assertEquals(200, request(wifi.port, "GET /4821/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").first)
+        assertTrue("the right code waited ${System.currentTimeMillis() - t1}ms", System.currentTimeMillis() - t1 < 80)
+    }
+
+    /** A mistyped address is not a guess: the browser's own favicon request must not close the door. */
+    @Test fun the_free_run_is_twenty_guesses() {
+        assertEquals(0L, WifiTransfer.codeDelayMs(1))
+        assertTrue("the wait grows with each guess past the run", WifiTransfer.codeDelayMs(30) > WifiTransfer.codeDelayMs(22))
+        assertEquals("and stops growing, so a real reader is not locked out for an hour", 60_000L, WifiTransfer.codeDelayMs(60))
+    }
+
     @Test fun a_code_is_the_only_path_that_works() = withServer(code = "4821") { wifi, dir, received ->
         // The address the phone shows carries the code; anything else on the same network gets a 404.
         assertTrue(wifi.url!!.endsWith("/4821"))

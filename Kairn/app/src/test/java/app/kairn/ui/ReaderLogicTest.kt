@@ -211,5 +211,19 @@ class ReaderLogicTest {
         assertTrue(ReaderLogic.seekHeld(0.70f, base = 0.20f, progress = 0.20f))    // nothing landed yet
         assertFalse(ReaderLogic.seekHeld(0.70f, base = 0.20f, progress = 0.69f))   // the locator arrived
         assertFalse(ReaderLogic.seekHeld(null, base = 0.20f, progress = 0.20f))    // no seek in flight
+        // Let go where the book already is: no locator will be written, so there is nothing to hold for.
+        assertFalse(ReaderLogic.seekHeld(0.20f, base = 0.20f, progress = 0.20f))
+    }
+
+    @Test fun a_chapter_figure_only_describes_the_chapter_on_screen() {
+        // Not showing a position: the figure is the chapter you are in.
+        assertTrue(ReaderLogic.chapterFigureApplies(null, hereHref = "OEBPS/ch03.xhtml"))
+        // The thumb is over this chapter, whatever shape the two hrefs arrive in.
+        assertTrue(ReaderLogic.chapterFigureApplies("OEBPS/ch03.xhtml#p12", hereHref = "OEBPS/ch03.xhtml"))
+        assertTrue(ReaderLogic.chapterFigureApplies("ch03.xhtml", hereHref = "OEBPS/ch03.xhtml"))
+        // The thumb has been carried into another chapter: its words and progress are not the ones held.
+        assertFalse(ReaderLogic.chapterFigureApplies("OEBPS/ch12.xhtml", hereHref = "OEBPS/ch03.xhtml"))
+        // No chapter known yet - nothing to describe either.
+        assertFalse(ReaderLogic.chapterFigureApplies("OEBPS/ch03.xhtml", hereHref = null))
     }
 }

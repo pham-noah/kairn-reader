@@ -85,15 +85,40 @@ class OpdsClient(private val versionName: String) {
     private fun hasRoom(dir: File, need: Long = MIN_FREE): Boolean =
         runCatching { dir.exists() && dir.usableSpace > need }.getOrDefault(false)
 
-    private companion object { const val MIN_FREE = 64L * 1024 * 1024 }
+    private companion object {
+        const val MIN_FREE = 64L * 1024 * 1024
+        /** Enough for a catalog that redirects http to https and adds a trailing slash. */
+        const val MAX_REDIRECTS = 5
+    }
 
-    /** A connection that only ever speaks HTTP(S), with a timeout and a user agent that says what it is. */
+    /**
+     * A connection that only ever speaks HTTP(S), with a timeout and a user agent that says what it is.
+     *
+     * Redirects are followed here, by hand, for one reason: HttpURLConnection's own following re-sends every
+     * header to whatever host the Location names, the catalog password included. The credentials belong to the
+     * address the reader typed, so a hop to another host is fetched without them.
+     */
     private fun open(url: String, user: String?, pass: String?): HttpURLConnection? = runCatching {
+        val asked = java.net.URI(url).host ?: return null
+        var current = url
+        for (hop in 0 until MAX_REDIRECTS) {
+            val (u, p) = credentialsFor(asked, current, user, pass)
+            val c = openOnce(current, u, p) ?: return null
+            if (c.responseCode !in 300..399) return c
+            val location = c.getHeaderField("Location")
+            c.disconnect()
+            if (location.isNullOrBlank()) return null
+            current = URL(URL(current), location).toString()
+        }
+        null
+    }.getOrNull()
+
+    private fun openOnce(url: String, user: String?, pass: String?): HttpURLConnection? = runCatching {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 20_000
-        c.instanceFollowRedirects = true
+        c.instanceFollowRedirects = false        // followed in open(), so the header cannot jump hosts
         c.setRequestProperty("User-Agent", "Kairn/$versionName")
         c.setRequestProperty("Accept", "application/atom+xml,application/xml,text/xml,*/*")
         if (!user.isNullOrEmpty()) {
@@ -119,3 +144,16 @@ class OpdsClient(private val versionName: String) {
         return out.toByteArray()
     }
 }
+
+/**
+ * The credentials to send on [hop], given the host the reader typed. A redirect to another host is a different
+ * server: it gets the request and not the password. Top level so a JVM test can state that rule without a socket.
+ */
+internal fun credentialsFor(
+    askedHost: String?,
+    hop: String,
+    user: String?,
+    pass: String?,
+): Pair<String?, String?> =
+    if (user.isNullOrEmpty() || runCatching { java.net.URI(hop).host }.getOrNull() != askedHost) null to null
+    else user to pass

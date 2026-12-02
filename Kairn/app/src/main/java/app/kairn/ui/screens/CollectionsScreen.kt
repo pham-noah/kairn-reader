@@ -73,13 +73,13 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tags.forEach { t ->
                     val n = byTag[t]?.size ?: 0
-                    Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp)).background(K.surf).border(1.dp, K.line, RoundedCornerShape(999.dp))
+                    Row(Modifier.heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(Dim.radiusChip.dp)).background(K.surf).border(1.dp, K.line, RoundedCornerShape(Dim.radiusChip.dp))
                         .combinedClickable(onClick = { onOpenShelf(t) }, onLongClick = { manage = t to 1 })
                         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(t, fontWeight = FontWeight.SemiBold, color = K.txt); Text("$n", fontSize = 14.sp, color = K.dim)
                     }
                 }
-                Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp)).border(1.dp, K.line, RoundedCornerShape(999.dp)).clickable { creating = 1 }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(Dim.radiusChip.dp)).border(1.dp, K.line, RoundedCornerShape(Dim.radiusChip.dp)).clickable { creating = 1 }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.material3.Icon(Icons.Default.Add, null, tint = K.mut, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.s_tag), fontWeight = FontWeight.SemiBold, color = K.mut)
                 }
             }
