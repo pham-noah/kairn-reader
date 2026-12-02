@@ -2,7 +2,6 @@ package app.kairn.data
 
 import androidx.core.net.toUri
 
-import org.readium.r2.shared.publication.services.search.SearchIterator
 import org.readium.r2.shared.publication.services.search.search
 
 /**

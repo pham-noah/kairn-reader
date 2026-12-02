@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw
 # New shots go here, in the order a reviewer wants to walk them: shelf, then reader, then the sheets.
 ORDER = [
     "onboarding", "library-narrow", "library-books", "library-wide", "library-list", "library-big", "library-empty",
-    "add-books", "settings", "settings-schedule", "settings-schedule-big", "settings-wide", "settings-big", "annotations", "collections", "catalog", "backup",
+    "add-books", "settings", "settings-custom", "ambient-washes", "library-sunset", "library-match", "settings-schedule", "settings-schedule-big", "settings-wide", "settings-big", "annotations", "collections", "catalog", "backup",
     "reader-dark", "reader-light", "reader-wide",
     "sheet-display", "sheet-contents", "sheet-search", "sheet-book", "sheet-edit", "sheet-tts", "sheet-update", "sheet-update-latest", "sheet-stats", "sheet-stats-met", "sheet-stats-empty",
 ]

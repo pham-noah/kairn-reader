@@ -1,0 +1,25 @@
+appId: app.kairn
+name: Reader — a book opens, the page draws, chrome comes and goes
+---
+# Needs a book in the library. tools/maestro.sh --with-book imports the androidTest
+# fixture (paging-ltr.epub, title "Kairn Time Test") through the app's own VIEW filter,
+# so this flow exercises the same import path a reader's file manager uses.
+- launchApp
+- tapOn:
+    text: "Skip for now"
+    optional: true
+- tapOn:
+    text: "Skip"
+    optional: true
+- assertVisible: "Kairn Time Test"
+- tapOn: "Kairn Time Test"
+- extendedWaitUntil:
+    visible: "Chapter 0"
+    timeout: 20000
+# A tap in the middle of the page toggles the chrome; the chapter line is inside it.
+- tapOn:
+    point: "50%,50%"
+- assertVisible: "Chapter 0"
+# Back returns to the shelf with the book still listed and its progress kept.
+- back
+- assertVisible: "Kairn Time Test"

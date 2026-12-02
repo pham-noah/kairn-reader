@@ -505,4 +505,9 @@
     <string name="s_preset_standard">標準</string>
     <string name="s_preset_voice">読み上げ</string>
     <string name="s_preset_from_cover">表紙から</string>
+    <string name="s_ambient_intensity">強さ</string>
+    <string name="s_ambient_whisper">ほのか</string>
+    <string name="s_ambient_flood">たっぷり</string>
+    <string name="s_ambient_hue">色相</string>
+    <string name="s_ambient_match_hint">読んでいる本の表紙から色を取ります</string>
 </resources>

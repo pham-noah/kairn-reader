@@ -25,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
@@ -225,16 +226,24 @@ internal fun DisplaySheet(
     // A bottom sheet clips, so the body scrolls inside a cap; the shots lift it to draw the sheet whole.
     maxHeight: Dp = 620.dp,
 ) = Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        readerThemes.forEach { t -> KThemeSwatch(t, prefs.theme == t, { onChange(prefs.copy(theme = t)) }) }
-    }
+    KThemeRow(readerThemes, prefs.theme) { t -> onChange(prefs.copy(theme = t)) }
     // Sits on top of the theme: the swatch row still decides the chrome, these two decide the page.
     // Two rows of fourteen dots said nothing about which was paper and which was ink; the label is the whole
     // difference between a palette and a wall of colour. "This book only" rides on the header line instead of
     // taking a line of prose underneath it.
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.s_custom_colours), style = KType.small.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
-        Text(stringResource(R.string.s_custom_colours_hint), style = KType.small.copy(color = K.dim))
+    // Two labels on one line: "Custom colours" and "This book only" ran together as "coloursThis" once the type
+    // grew, because the first had weight(1f) and no gap. The hint moves under the title when the line runs out.
+    val wide = LocalDensity.current.fontScale >= 1.5f
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (wide) {
+            Column {
+                Text(stringResource(R.string.s_custom_colours), style = KType.small.copy(fontWeight = FontWeight.SemiBold))
+                Text(stringResource(R.string.s_custom_colours_hint), style = KType.small.copy(color = K.dim))
+            }
+        } else {
+            Text(stringResource(R.string.s_custom_colours), style = KType.small.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.s_custom_colours_hint), style = KType.small.copy(color = K.dim))
+        }
     }
     // Scrollable: ten 48dp dots do not fit a 360dp sheet, and the last tone has to be reachable.
     ToneRow(stringResource(R.string.s_paper), pageTones, prefs.pageColor, R.string.s_page_tone) { onChange(prefs.copy(pageColor = it)) }
@@ -293,11 +302,25 @@ internal fun DisplaySheet(
  */
 @Composable
 private fun ToneRow(label: String, tones: List<Int>, selected: Int?, toneName: Int, onPick: (Int?) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = KType.small.copy(color = K.dim), modifier = Modifier.width(42.dp))
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            tones.forEachIndexed { i, c ->
-                ColourDot(c, selected == c, stringResource(toneName, i + 1), { onPick(if (selected == c) null else c) })
+    // The label is a 42dp gutter so the paper and ink dots start at the same x - which works until the type grows,
+    // and "Paper" breaks into "Pa" and "per" in a gutter that never grew with it. Past 1.5x the name sits on its own
+    // line above the dots; the pair still lines up, it just lines up vertically.
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            Text(label, style = KType.small.copy(color = K.dim))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                tones.forEachIndexed { i, c ->
+                    ColourDot(c, selected == c, stringResource(toneName, i + 1), { onPick(if (selected == c) null else c) })
+                }
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = KType.small.copy(color = K.dim), modifier = Modifier.width(42.dp))
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                tones.forEachIndexed { i, c ->
+                    ColourDot(c, selected == c, stringResource(toneName, i + 1), { onPick(if (selected == c) null else c) })
+                }
             }
         }
     }

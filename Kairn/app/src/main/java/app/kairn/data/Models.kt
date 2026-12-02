@@ -7,8 +7,12 @@ import org.json.JSONObject
 enum class Status { NONE, WANT, READING, FINISHED }
 enum class ThemeId { LIGHT, DARK, SEPIA, BLACK, GRAY }   // appended, so stored names keep parsing
 
-/** Ambient wash behind the glass panels. PLAIN turns it off. */
-enum class Ambient { MINT, OCEAN, SUNSET, PLAIN }
+/**
+ * Ambient wash behind the glass panels: seven hand-tuned recipes, CUSTOM for any hue on the wheel, MATCH to take
+ * the colour from the cover of the book being read, and PLAIN, which turns the wash off. Appended to, never
+ * reordered or renamed: the stored name is what a settings file carries.
+ */
+enum class Ambient { MINT, OCEAN, SUNSET, ROSE, VIOLET, FOREST, EMBER, CUSTOM, MATCH, PLAIN }
 
 /**
  * The one colour the app puts on the things you press. The ambient wash tints the background; this is the colour of
@@ -256,6 +260,8 @@ data class AppSettings(
     val haptics: Boolean = true,            // a tick on a control, a bump when a press becomes a gesture
     val hideBars: Boolean = true,           // the bars fold themselves away after a few seconds of reading
     val accent: Accent = Accent.MINT,       // the colour of every control you press
+    val washStrength: Float = 1f,           // 0.35..1.6: how much of the ambient recipe reaches the backdrop
+    val washHue: Int = 168,                 // 0..359, the hue CUSTOM spends; the default is Mint's own corner
 ) {
     fun toJson() = JSONObject().put("theme", theme.name).put("glass", glass).put("ambient", ambient.name).put("autoSwitch", autoSwitch)
         .put("onboarded", onboarded).put("shelves", JSONArray(shelves)).put("extraTags", JSONArray(extraTags))
@@ -271,6 +277,7 @@ data class AppSettings(
         .put("autoBackupKeep", autoBackupKeep).put("lastAutoBackup", lastAutoBackup).put("lastSweep", lastSweep)
         .put("haptics", haptics)
         .put("hideBars", hideBars).put("accent", accent.name)
+        .put("washStrength", washStrength.toDouble()).put("washHue", washHue)
         .put("grid", grid).put("sort", sort).put("sortFlipped", sortFlipped)
         .put("autoMode", autoMode).put("nightFrom", nightFrom).put("nightTo", nightTo)
         .put("dailyGoal", dailyGoal)
@@ -330,6 +337,11 @@ data class AppSettings(
                 lastSweep = o.optLong("lastSweep", d.lastSweep),
                 haptics = o.optBoolean("haptics", d.haptics),
                 accent = runCatching { Accent.valueOf(o.getString("accent")) }.getOrDefault(d.accent),
+                // A wash at 0 or at 3 would be invisible or a flat sheet of colour: clamp to what the slider can
+                // produce, and wrap the hue rather than discarding a file that stored 400.
+                washStrength = o.optDouble("washStrength", d.washStrength.toDouble())
+                    .takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.35f, 1.6f) ?: d.washStrength,
+                washHue = ((o.optInt("washHue", d.washHue) % 360) + 360) % 360,
             hideBars = o.optBoolean("hideBars", d.hideBars),
                 // mapNotNull + optString: an entry with no usable uri is skipped, not a reason to discard
                 // every other setting.

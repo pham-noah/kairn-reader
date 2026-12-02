@@ -505,4 +505,9 @@
     <string name="s_preset_standard">标准</string>
     <string name="s_preset_voice">朗读</string>
     <string name="s_preset_from_cover">取自封面</string>
+    <string name="s_ambient_intensity">强度</string>
+    <string name="s_ambient_whisper">微弱</string>
+    <string name="s_ambient_flood">浓郁</string>
+    <string name="s_ambient_hue">色相</string>
+    <string name="s_ambient_match_hint">取用你正在阅读的书的封面颜色</string>
 </resources>

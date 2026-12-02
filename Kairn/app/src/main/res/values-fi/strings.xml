@@ -518,4 +518,9 @@
     <string name="s_preset_standard">Vakio</string>
     <string name="s_preset_voice">Ääni</string>
     <string name="s_preset_from_cover">Kannesta</string>
+    <string name="s_ambient_intensity">Voimakkuus</string>
+    <string name="s_ambient_whisper">Kuiske</string>
+    <string name="s_ambient_flood">Tulva</string>
+    <string name="s_ambient_hue">Sävy</string>
+    <string name="s_ambient_match_hint">Ottaa värinsä lukemasi kirjan kannesta</string>
 </resources>

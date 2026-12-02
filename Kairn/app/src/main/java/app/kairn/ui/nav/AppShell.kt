@@ -17,9 +17,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -34,7 +32,6 @@ import app.kairn.data.OpdsClient
 import app.kairn.data.Update
 import app.kairn.ui.kit.*
 import app.kairn.ui.screens.*
-import app.kairn.ui.theme.K
 import app.kairn.ui.theme.SOLID_WASH
 import app.kairn.ui.theme.ambientWash
 import app.kairn.ui.theme.glass

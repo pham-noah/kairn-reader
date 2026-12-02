@@ -13,7 +13,6 @@ import android.Manifest
 import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.Toast
-import kotlinx.coroutines.isActive
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
@@ -44,7 +43,6 @@ import app.kairn.R
 import app.kairn.data.*
 import app.kairn.ui.kit.ToastState
 import app.kairn.ui.theme.A
-import app.kairn.ui.theme.K
 import app.kairn.ui.theme.readerUi
 import app.kairn.ui.theme.KairnTheme
 import app.kairn.ui.theme.accentPalette
@@ -62,8 +60,6 @@ import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
-import org.readium.r2.navigator.preferences.ColumnCount
-import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -73,8 +69,6 @@ import org.readium.r2.shared.publication.services.search.SearchIterator
 import org.readium.r2.shared.publication.services.search.search
 import org.readium.r2.shared.util.AbsoluteUrl
 import java.util.UUID
-import org.readium.r2.navigator.preferences.Color as RColor
-import org.readium.r2.navigator.preferences.TextAlign as RTextAlign
 import androidx.compose.runtime.remember
 
 /** The navigator, the input events and the debounced save; everything drawn is ReaderScreen. */
@@ -170,14 +164,14 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
                 // Accent.MATCH: the book's own cover, so the chrome and the page belong to the same object. Read
                 // through the reader's own book id rather than the last-opened one - the shelf may have moved on
                 // while this activity is still on screen.
-                val coverAccent = if (s.accent == Accent.MATCH) {
+                val coverAccent = if (s.accent == Accent.MATCH || s.ambient == Ambient.MATCH) {
                     remember(bookId) {
                         app.store.get(bookId)?.let { CoverAccent.of(this@ReaderActivity, app.store, it) }
                     }
                 } else null
                 KairnTheme(
                     glass = s.glass, ambient = s.ambient, haptics = s.haptics, accent = s.accent,
-                    coverAccent = coverAccent,
+                    coverAccent = coverAccent, washStrength = s.washStrength, washHue = s.washHue,
                 ) {
                     ReaderScreen(
                         ui = ui,

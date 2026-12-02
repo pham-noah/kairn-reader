@@ -49,7 +49,6 @@ class AutoBackup(
     companion object {
         const val PREFIX = "kairn-auto-"
         private const val ZIP = "application/zip"
-        private const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }
 

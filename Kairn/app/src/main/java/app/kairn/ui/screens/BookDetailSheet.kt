@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import app.kairn.R
@@ -51,9 +49,7 @@ import app.kairn.data.Store
 import app.kairn.data.annotationsMarkdown
 import app.kairn.ui.kit.KButton
 import app.kairn.ui.kit.KButtonStyle
-import app.kairn.ui.kit.KChevron
 import app.kairn.ui.kit.KCover
-import app.kairn.ui.kit.KRow
 import app.kairn.ui.kit.KSheet
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.K

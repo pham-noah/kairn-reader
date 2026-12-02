@@ -48,7 +48,6 @@ import app.kairn.R
 import app.kairn.data.BarItem
 import app.kairn.data.Mark
 import app.kairn.data.ReaderPrefs
-import app.kairn.data.ThemeId
 import app.kairn.ui.kit.*
 import app.kairn.ui.screens.AnnotationsContent
 import app.kairn.ui.theme.A

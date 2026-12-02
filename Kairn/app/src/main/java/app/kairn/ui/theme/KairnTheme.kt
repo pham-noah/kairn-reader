@@ -20,11 +20,16 @@ private val KairnShapes = Shapes(
 fun KairnTheme(
     glass: Boolean = true, ambient: Ambient = Ambient.MINT, haptics: Boolean = true,
     accent: Accent = Accent.MINT,
-    // Only meaningful for Accent.MATCH: the colour CoverAccent read off the book being shown.
+    // The reader's own controls over the wash: how much of it lands, and the hue CUSTOM spends.
+    washStrength: Float = 1f, washHue: Int = 168,
+    // Only meaningful for Accent.MATCH or Ambient.MATCH: the colour CoverAccent read off the book being shown.
     coverAccent: Int? = null,
     content: @Composable () -> Unit,
 ) {
     val accentPalette = remember(accent, coverAccent) { accentPalette(accent, coverAccent) }
+    // Resolved once here rather than at every paint: CUSTOM and MATCH are settings plus a book, not names.
+    val coverHue = remember(coverAccent) { coverAccent?.let(::hueOf) }
+    val wash = remember(ambient, washHue, coverHue) { washFor(ambient, washHue, coverHue) }
     // Built per accent rather than once at file scope: primary and onPrimary are the accent and its ink, and a
     // cached scheme would keep the first accent for the life of the process.
     val colors = remember(accentPalette) {
@@ -37,6 +42,8 @@ fun KairnTheme(
     CompositionLocalProvider(
         LocalSurfaceStyle provides if (glass) SurfaceStyle.Glass else SurfaceStyle.Solid,
         LocalAmbient provides ambient,
+        LocalWash provides wash,
+        LocalWashStrength provides washStrength,
         LocalHaptics provides haptics,
         LocalAccent provides accentPalette,
     ) {

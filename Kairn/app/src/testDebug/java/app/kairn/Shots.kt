@@ -9,11 +9,18 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kairn.data.Accent
 import app.kairn.data.Ambient
 import app.kairn.data.Book
@@ -59,6 +66,9 @@ import app.kairn.ui.screens.UpdateContent
 import app.kairn.ui.screens.UpdateUi
 import app.kairn.ui.screens.StatsContent
 import app.kairn.ui.theme.KairnTheme
+import app.kairn.ui.theme.LocalAmbient
+import app.kairn.ui.theme.LocalWash
+import app.kairn.ui.theme.washFor
 import app.kairn.ui.theme.ambientWash
 import app.kairn.ui.theme.readerUi
 import java.io.File
@@ -135,8 +145,10 @@ class Shots {
     private fun shoot(
         name: String, width: Int = 822, height: Int = 1782, fontScale: Float = 1f,
         accent: Accent = Accent.MINT,
-    // Only for Accent.MATCH: the colour the cover being shown would give the app.
+        ambient: Ambient = Ambient.MINT,
+    // Only for Accent.MATCH or Ambient.MATCH: the colour the cover being shown would give the app.
     coverAccent: Int? = null,
+        washStrength: Float = 1f, washHue: Int = 168,
         content: @Composable () -> Unit,
     ) {
         // Large type is a setting a reader with tired eyes turns on, and it had never been drawn: every label
@@ -145,7 +157,10 @@ class Shots {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.setContent {
-            KairnTheme(glass = true, ambient = Ambient.MINT, accent = accent, coverAccent = coverAccent) {
+            KairnTheme(
+                glass = true, ambient = ambient, accent = accent, coverAccent = coverAccent,
+                washStrength = washStrength, washHue = washHue,
+            ) {
                 // The shell paints K.bg behind every screen; a shot that skipped it drew the app's near-white
                 // text (K.txt is #EEF1F3) onto the harness's own white canvas. The Library and Settings titles
                 // measured 1.36:1 in the resulting files and read as missing, which is a defect in the review
@@ -336,6 +351,12 @@ class Shots {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
     }
 
+    // The same library in a different wash: the ambient choice has to be visible behind the panels and in the
+    // margins, not only in the row of 46dp dots that sets it.
+    @Test fun library_sunset() = shoot("library-sunset", 822, 1400, ambient = Ambient.SUNSET) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
     // All five, drawn side by side: the point of an accent setting is that the app still looks like itself in each,
     // and that is a thing to see rather than to assert.
     // Three drawn pages above the type sliders, and three drawn bars in Settings: a preset has to look like the
@@ -384,7 +405,7 @@ class Shots {
     }
 
     @Config(qualifiers = "w600dp-h900dp-xhdpi")
-    @Test fun settings_wide() = shoot("settings-wide", 1200, 5400) {
+    @Test fun settings_wide() = shoot("settings-wide", 1200, 5800) {
         SettingsScreen(store(false), {}, {}, {})
     }
 
@@ -403,24 +424,89 @@ class Shots {
         OnboardingScreen(store(false), {})
     }
 
+    // Onboarding at 2x: this page draws the same five-tone row the Display sheet does, and it is the one screen
+    // a new install sees before any setting exists to fix.
+    @Test fun onboarding_huge() = shoot("onboarding-huge", 822, 2400, fontScale = 2.0f) {
+        OnboardingScreen(store(false), {})
+    }
+
     @Test fun add_books() = shoot("add-books", 822, 1500) {
         AddBooksScreen(store(true), {}, {}, {}, { _, _ -> })
     }
 
-    @Test fun settings() = shoot("settings", 822, 6200) {
+    @Test fun settings() = shoot("settings", 822, 6800) {
         SettingsScreen(store(false), {}, {}, {})
+    }
+
+    /**
+     * Every wash at the strength the backdrop actually paints, side by side. "Is it clear enough" is a question
+     * about a 411dp phone in a dim room, so it is answered with a picture at that size — the 46dp swatch shows the
+     * recipe, not the effect.
+     */
+    @Test fun ambient_washes() = shoot("ambient-washes", 822, 1200) {
+        Column(Modifier.fillMaxSize()) {
+            // Two rows of five: ten named washes, and a lone pair on a third row would read as an afterthought.
+            Ambient.entries.chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    row.forEach { a ->
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            // Custom and Match are given hues of their own here: at the default 168 both would be
+                            // teal, and a reference sheet that shows three identical teals proves nothing.
+                            val hue = when (a) {
+                                Ambient.CUSTOM -> 197
+                                Ambient.MATCH -> 38
+                                else -> 168
+                            }
+                            CompositionLocalProvider(
+                                LocalAmbient provides a,
+                                LocalWash provides washFor(a, hue, coverHue = if (a == Ambient.MATCH) 38 else null),
+                            ) {
+                                Box(Modifier.fillMaxSize().ambientWash())
+                            }
+                            Text(
+                                a.name.lowercase().replaceFirstChar(Char::uppercase), color = K.txt,
+                                fontSize = 22.sp, modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Custom: the hue rail and the wash it paints, together. A rail alone is a picture of a colour wheel; the tile
+     * above it is the only proof that 197 degrees lands somewhere worth looking at.
+     */
+    @Test fun settings_custom() = shoot("settings-custom", 822, 7000, ambient = Ambient.CUSTOM, washHue = 197) {
+        val st = store(false)
+        st.saveSettings { it.copy(ambient = Ambient.CUSTOM, washHue = 197) }
+        SettingsScreen(st, {}, {}, {})
+    }
+
+    /**
+     * Match: the wash takes its hue from the cover the shelf is between readings of - the same read the app does,
+     * through CoverAccent, so this is the colour a reader with the setting on would actually get.
+     */
+    @Test fun library_match() {
+        val st = store(true)
+        val book = st.books.value.first()
+        shoot(
+            "library-match", 822, 1400, ambient = Ambient.MATCH,
+            coverAccent = CoverAccent.of(RuntimeEnvironment.getApplication(), st, book),
+        ) { LibraryScreen(st, null, {}, {}, {}, {}, {}) }
     }
 
     // The third answer to "switch automatically": a window the reader picks, which the app decides instead of
     // asking the phone where it thinks the sun is.
     // Large type, three tiles: the longest label in the app set is スケジュール in the same width.
-    @Test fun settings_schedule_big() = shoot("settings-schedule-big", 822, 8200, fontScale = 1.3f) {
+    @Test fun settings_schedule_big() = shoot("settings-schedule-big", 822, 8700, fontScale = 1.3f) {
         val st = store(false)
         st.saveSettings { it.copy(autoSwitch = true, autoMode = "SCHEDULE", theme = ThemeId.LIGHT) }
         SettingsScreen(st, {}, {}, {})
     }
 
-    @Test fun settings_schedule() = shoot("settings-schedule", 822, 6200) {
+    @Test fun settings_schedule() = shoot("settings-schedule", 822, 6700) {
         val st = store(false)
         st.saveSettings { it.copy(autoSwitch = true, autoMode = "SCHEDULE") }
         SettingsScreen(st, {}, {}, {})
@@ -438,6 +524,12 @@ class Shots {
         Column(Modifier.padding(horizontal = Dim.screenPad.dp).padding(top = 8.dp)) {
             // With both footers drawn: reset this book, and the one that hands this page to every other book.
             DisplaySheet(ReaderPrefs(), {}, onReset = {}, onApplyToAll = {}, maxHeight = 3400.dp)
+        }
+    }
+
+    @Test fun display_sheet_huge() = shoot("sheet-display-huge", 822, 6200, fontScale = 2.0f) {
+        Column(Modifier.padding(horizontal = Dim.screenPad.dp).padding(top = 8.dp)) {
+            DisplaySheet(ReaderPrefs(), {}, onReset = {}, onApplyToAll = {}, maxHeight = 6200.dp)
         }
     }
 
@@ -479,13 +571,13 @@ class Shots {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
     }
 
-    @Test fun settings_big() = shoot("settings-big", 822, 8200, fontScale = 1.3f) {
+    @Test fun settings_big() = shoot("settings-big", 822, 8700, fontScale = 1.3f) {
         SettingsScreen(store(false), {}, {}, {})
     }
 
     // 2.0 is the top of Android's type scale, not a hypothetical: a phone set that high renders every row in
     // this app for the first time here.
-    @Test fun settings_huge() = shoot("settings-huge", 822, 11600, fontScale = 2f) {
+    @Test fun settings_huge() = shoot("settings-huge", 822, 12100, fontScale = 2f) {
         SettingsScreen(store(false), {}, {}, {})
     }
 

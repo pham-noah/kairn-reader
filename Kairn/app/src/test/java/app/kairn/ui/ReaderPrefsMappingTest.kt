@@ -3,12 +3,7 @@ package app.kairn.ui
 import app.kairn.data.ReaderPrefs
 import app.kairn.data.ThemeId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
-import org.readium.r2.navigator.preferences.ColumnCount
-import org.readium.r2.navigator.preferences.Theme
-import org.readium.r2.navigator.preferences.TextAlign
-import org.readium.r2.navigator.preferences.Color as RColor
 
 /**
  * Which theme a book actually opens in. The preferences it is handed need Readium's colour type, which

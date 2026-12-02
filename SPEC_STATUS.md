@@ -638,13 +638,13 @@ upgrade.
 The mirror's tag `v0.9.0` points at `Kairn 0.9.0` (`a2a1e26`); the development repo's tag points at the version
 commit. Tree contents are identical at that point - compared per path, blob by blob.
 
-## Distribution state (checked 2026-11-24)
+## Distribution state (checked 2026-12-02)
 
 GitHub Releases is the channel the updater points at: `pham-noah/kairn-reader`, one APK asset per release,
 signed with the CN=Kairn key since 0.8.2 (0.8.0 and 0.8.1 were debug-signed, which is why updating those
-needed an uninstall and a rescan). Latest: **v1.1.11**, published 2026-11-24, asset `Kairn-1.1.11.apk`,
-6,473,319 bytes, sha256 `63ee1d26…`, signer `69086f40…` (1.1.1 was 6,473,479, 1.1.0 6,451,927, 1.0.5 6,404,119, 1.0.0 6,385,628,
-0.9.6 6,325,512, 0.9.4 6,325,388, 0.9.3 6,309,004). `data/Update.kt` compares the tag against `versionName`
+needed an uninstall and a rescan). Latest: **v1.1.13**, published 2026-12-02, asset `Kairn-1.1.13.apk`,
+6,492,299 bytes, sha256 `4e478620…`, signer `69086f40…` (1.1.12 was 6,473,347, 1.1.11 6,473,319, 1.1.1 6,473,479, 1.1.0 6,451,927,
+1.0.5 6,404,119, 1.0.0 6,385,628, 0.9.6 6,325,512, 0.9.4 6,325,388, 0.9.3 6,309,004). `data/Update.kt` compares the tag against `versionName`
 numerically, so 1.1.0 sorts above 0.9.6 - a string compare would put 0.10.0 first.
 
 This section had drifted two releases behind: it still claimed v0.9.6 as latest while 1.0.0 and 1.0.5 were
@@ -962,3 +962,47 @@ contains `ScrollFade`.
 stopped (`the_bar_does_not_fold_away_under_a_thumb_on_the_seek_bar` holds a thumb for 4.6s and asserts the bar
 stayed; `a_released_seek_does_not_snap_back_before_the_reader_lands` asserts the knob stays above 0.6 while
 `bookProgress` is still 0.42), and haptics are `ShadowVibrator`, not a motor. No `adb` on this machine.
+
+## 1.1.13 - released 2026-12-02
+
+Version 30, asset `Kairn-1.1.13.apk`, 6,492,299 bytes, md5 `035a483dc0903c45ec6eb9e4e7db4ce5`, sha256
+`4e4786209e9a8ccd…`, signer `69086f40…` - the same certificate as 1.1.1 through 1.1.12, so it installs over
+1.1.12 in place. Tagged `v1.1.13` in both repositories.
+
+An ambient system, one theme row, a display sheet that holds at 2x, and a dead-code pass.
+
+- **Ten washes.** The seven presets were drawn as hue dots, which cannot separate Sunset from Ember: six degrees
+  apart, and a dot of the lead colour flattened every choice to one brightness. A dot now draws the wash it
+  stands for - where the light falls, not what colour it is - and the three that are not a colour take a mark
+  (Custom the wheel as a thin ring, Match the accent row's five-colour sweep, Plain the bare base). Intensity is
+  one float, 35%..160%, defaulting to exactly 1.0 so an existing setting does not move; Custom is a 0..359 hue
+  rail persisted as an Int; Match reads the last book's cover hue through the same read `Accent.MATCH` uses and
+  falls back to the stored hue with no cover. Both new enum names are appended and both new values are optional
+  reads with coercion, so a settings file written by 1.1.12 still parses. `AmbientWashTest` covers the custom
+  and matched recipes.
+- **One theme row.** Settings, the Display sheet and onboarding each drew the five page tones, and only
+  Settings handled type growth. All three call one row now: names under the dots while they fit, the chosen name
+  printed once beneath past 1.5x.
+- **The Display sheet at 2x.** Values drop under their labels ("onlySyste"); paper and ink names sit above their
+  dots (the 42dp gutter split "Paper" into "Pa" and "per"); a segmented control with more than three options
+  becomes a column of full-width rows (five font names truncated to "Def... Lite... Ma..."); and the
+  custom-colours hint moves under its title. Two- and three-way segments are untouched on purpose.
+- **Dead code.** Seven declarations and forty imports, found by counting every declaration against every
+  reference rather than by reading: `AutoBackup.DAY_MS`, `Library.SWEEP_EVERY_MS`, `SpeechCast.WINDOW`,
+  `Library.destUri`, `Stats.markFinished`, `OpenPrefetch.discardAll`, and `ReaderTts.slotForTest`/`speakerCount`.
+  No behaviour change, and no orphaned strings, drawables, fonts or raw resources.
+- **Device paths covered.** `.maestro/` carries four flows (onboarding, search, settings, reader) and
+  `tools/maestro.sh` boots a headless AVD, installs the debug APK and runs them; 4/4 in 1m52s on a warm
+  emulator. The instrumented sources still compile in the gate.
+
+**Verified:** 401 JVM tests on debug (354 ran, 47 skipped, 0 failures) and 277 on release (0 skipped, 0
+failures); `lintDebug` 0 errors (24 warnings, 1 hint); `test lintDebug assembleRelease` 5m57s from a deleted
+`outputs/apk/release/`. `aapt2 dump badging` on the artifact reads `versionCode='30' versionName='1.1.13'` with
+all four ABIs, and `apksigner` reads `CN=Kairn` with digest `69086f40…`, equal to 1.1.12's. The APK is 19 KB
+larger than 1.1.12 (`classes.dex` +21,272, `resources.arsc` +2,568 for the new strings in six locales): the
+ambient code is larger than the seven declarations it displaced.
+
+**Not measured:** no device pass on the new screens - 2x legibility is proven by the shot set
+(`onboarding-huge`, `sheet-display-huge`) and the Maestro flows, not by a person reading on a phone, and the
+shot harness renders on its own flat backdrop, which is exactly the blind spot that hid 1.1.11's `ScrollFade`
+band. A reading pass on a device is the first thing to do before 1.1.14.

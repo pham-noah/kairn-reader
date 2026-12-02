@@ -1,0 +1,25 @@
+appId: app.kairn
+name: Settings — the three tabs reach their screens and the reader defaults render
+---
+- launchApp
+- tapOn:
+    text: "Skip for now"
+    optional: true
+- tapOn:
+    text: "Skip"
+    optional: true
+- tapOn: "Settings"
+# Settings opens on Appearance; the reading rows sit below it.
+- assertVisible: "Appearance"
+- assertVisible: "Ambient colour"
+- scrollUntilVisible:
+    element:
+      text: "Reading defaults"
+    direction: DOWN
+- assertVisible: "Reading defaults"
+- tapOn: "Collections"
+- tapOn: "Settings"
+# The tab remembers where it was scrolled to, so the top of the list is not what comes back.
+- assertVisible: "Haptics"
+- tapOn: "Library"
+- assertVisible: "Library"

@@ -505,4 +505,9 @@
     <string name="s_preset_standard">Chuẩn</string>
     <string name="s_preset_voice">Giọng đọc</string>
     <string name="s_preset_from_cover">Theo bìa</string>
+    <string name="s_ambient_intensity">Độ đậm</string>
+    <string name="s_ambient_whisper">Thoang</string>
+    <string name="s_ambient_flood">Đậm đặc</string>
+    <string name="s_ambient_hue">Sắc màu</string>
+    <string name="s_ambient_match_hint">Lấy màu từ bìa cuốn sách bạn đang đọc</string>
 </resources>

@@ -1,0 +1,18 @@
+appId: app.kairn
+name: First run — onboarding lands on an empty library
+---
+# A fresh install must open the three-page onboarding, and Skip must land on the
+# library's empty state rather than an add-books dialog nobody chose.
+- launchApp:
+    clearState: true
+- assertVisible: "Read anywhere.*"
+- assertVisible: "Skip"
+- tapOn: "Next"
+- tapOn: "Next"
+# Step three renames the escape hatch: the last page is where "Skip for now" lives.
+- assertVisible: "Skip for now"
+- tapOn: "Skip for now"
+- assertVisible: "Library"
+- assertVisible: "Search library"
+- assertVisible: "Add books"
+- assertVisible: "Settings"

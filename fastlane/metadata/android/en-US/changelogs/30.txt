@@ -1,0 +1,4 @@
+Ten ambient washes, each drawn as the light it actually casts.
+Any hue on a Custom rail, strength from 35% to 160%, and a wash taken from the cover you are reading.
+One theme row in Settings, the Display sheet and onboarding, at any type size.
+Dead code removed; nothing else changed.

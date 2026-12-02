@@ -518,4 +518,9 @@
     <string name="s_preset_standard">Standard</string>
     <string name="s_preset_voice">Voice</string>
     <string name="s_preset_from_cover">From the cover</string>
+    <string name="s_ambient_intensity">Intensity</string>
+    <string name="s_ambient_whisper">Whisper</string>
+    <string name="s_ambient_flood">Flood</string>
+    <string name="s_ambient_hue">Hue</string>
+    <string name="s_ambient_match_hint">Takes its colour from the cover of the book you are reading</string>
 </resources>

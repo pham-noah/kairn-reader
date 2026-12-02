@@ -29,9 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -49,6 +49,7 @@ import app.kairn.data.AUTO_SCHEDULE
 import app.kairn.data.Accent
 import app.kairn.data.Ambient
 import app.kairn.data.BarItem
+import app.kairn.data.CoverAccent
 import app.kairn.data.ReaderPrefs
 import app.kairn.data.Status
 import app.kairn.data.Store
@@ -65,6 +66,8 @@ import app.kairn.ui.theme.KType
 import app.kairn.ui.theme.ReaderUi
 import app.kairn.ui.theme.SOLID_WASH
 import app.kairn.ui.theme.ambientWash
+import app.kairn.ui.theme.hueOf
+import app.kairn.ui.theme.LocalWashStrength
 import app.kairn.ui.theme.glass
 import app.kairn.ui.theme.glassSurface
 import app.kairn.ui.theme.readerUi
@@ -366,10 +369,18 @@ fun SettingsScreen(
                    else pluralStringResource(R.plurals.reading_today, stats.minutesToday(), stats.minutesToday(), stats.streak())
     // Hoisted: an inline listOf() is a new instance every recomposition, an unstable argument that blocks
     val themes = remember { listOf(ThemeId.LIGHT, ThemeId.SEPIA, ThemeId.GRAY, ThemeId.DARK, ThemeId.BLACK) }
-    val ambients = remember { listOf(Ambient.MINT, Ambient.OCEAN, Ambient.SUNSET, Ambient.PLAIN) }
-    // Derived, not a parallel literal list: names and values feed the same swatch row, so they cannot drift
+    val ambients = remember { Ambient.entries }
+    // Derived, not a parallel literal list: names and values feed the same swatch rows, so they cannot drift
     // out of order.
-    val ambientNames = remember(ambients) { ambients.map { it.name.lowercase().replaceFirstChar(Char::uppercase) } }
+    val ambientNames = remember(ambients) {
+        ambients.associateWith { it.name.lowercase().replaceFirstChar(Char::uppercase) }
+    }
+    // Ambient.MATCH paints the cover of the book you were last in - the same read the shell does, so the dot and
+    // the backdrop agree before the setting has even been saved.
+    val matchHue = remember(s.ambient, books) {
+        if (s.ambient != Ambient.MATCH) null
+        else books.maxByOrNull { it.lastRead }?.let { hueOf(CoverAccent.of(ctx, store, it)) }
+    }
     val accents = remember { Accent.entries }
     // Six names cannot sit under six dots on a phone, so the row is dots only and the chosen one is named once
     // below it - the same shape at 1.0x and at 2.0x, which is also why there is no large-type branch here.
@@ -422,39 +433,83 @@ fun SettingsScreen(
                     accentNames[s.accent] ?: s.accent.name, style = KType.small, color = K.mut,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center,
                 )
-                // Shown for BOTH styles: Solid keeps the wash at a lower strength, so a flat panel still sits on
-                // colour instead of on flat black.
+                // Shown for BOTH styles: Solid has no translucency to carry the colour, so the wash runs at the full
+                // recipe in the gaps between cards instead of disappearing behind them.
                 Text(stringResource(R.string.s_ambient_colour), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    ambients.forEachIndexed { i, a ->
-                        KAmbientSwatch(a, ambientNames[i], s.ambient == a, onClick = { store.saveSettings { it.copy(ambient = a) } })
+                var washDraft by remember(s.washStrength) { mutableFloatStateOf(s.washStrength) }
+                var hueDraft by remember(s.washHue) { mutableIntStateOf(s.washHue) }
+
+                // Five to a row at normal type, fewer as the type grows: a cell is as wide as its widest label, and
+                // "Sunset" at 2x is wider than the card divided by five. The splits divide evenly (5+5, 4+4+2,
+                // 2x5), so no row ever ends with one lonely dot under a squeezed label.
+                val perRow = when {
+                    LocalDensity.current.fontScale >= 1.7f -> 2
+                    LocalDensity.current.fontScale >= 1.25f -> 4
+                    else -> 5
+                }
+                Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ambients.chunked(perRow).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            // Equal cells, not SpaceEvenly: with two dots a row, "Ocean" is wider than "Mint" and
+                            // even spacing would put the pair off-centre. A weight makes every cell the same and the
+                            // dot sits in the middle of its own.
+                            row.forEach { a ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    KAmbientSwatch(
+                                        a, ambientNames.getValue(a), s.ambient == a,
+                                        onClick = { store.saveSettings { it.copy(ambient = a) } },
+                                        hue = hueDraft, coverHue = matchHue,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (s.ambient == Ambient.CUSTOM) {
+                    // Directly under the dots that opened it. It arrived at the far end of the section first, below
+                    // the slider, where a control appearing out of nowhere reads as a new section. And no title: the
+                    // rail is the spectrum and the ring on the Custom dot already says what it is, so "Hue" stays as
+                    // the screen reader's word for it and comes off the page.
+                    KHueStrip(
+                        hueDraft, { hueDraft = it }, modifier = Modifier.padding(top = 12.dp),
+                        onFinished = { store.saveSettings { it.copy(washHue = hueDraft) } },
+                        description = stringResource(R.string.s_ambient_hue),
+                    )
+                }
+                if (s.ambient != Ambient.PLAIN) {
+                    // No preview tile under the dots. There was one - a panel on a wash, then a phone-shaped thumbnail -
+                    // and both said less than the page says on its own: this card already sits on the wash, and the
+                    // two Surface tiles at the top are drawn on it, so the reader's own screen is the preview and it
+                    // is never a dark rectangle that has to be explained. What is left is the one control the wash
+                    // still needed, which is how loud it is.
+                    Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.s_ambient_intensity), style = SectionTitle)
+                        Text("${(washDraft * 100).roundToInt()}%", style = KType.small, color = K.mut)
+                    }
+                    KSlider(
+                        washDraft, { washDraft = it }, 0.35f..1.6f,
+                        onFinished = { store.saveSettings { it.copy(washStrength = washDraft) } },
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.s_ambient_whisper), style = KType.small, color = K.dim)
+                        Text(stringResource(R.string.s_ambient_flood), style = KType.small, color = K.dim)
                     }
                 }
                 // The same swatches the Display sheet and onboarding use: one control for one choice, app-wide.
                 Text(stringResource(R.string.s_reading_theme), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    themes.forEach { t ->
-                        KThemeSwatch(t, s.theme == t, { store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) } })
-                    }
+                KThemeRow(themes, s.theme) { t ->
+                    store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) }
                 }
                 Text(stringResource(R.string.s_switch_automatically), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
                 // Three answers, not two: off, the phone's own day/night flag, or a window the reader picks. The
                 // phone's is a guess about sunset in a city the app has never been to.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KOptionTile(stringResource(R.string.s_auto_off), !s.autoSwitch, { store.saveSettings { it.copy(autoSwitch = false) } }, Modifier.weight(1f), height = 66) {
-                        AutoPreview(system = false, theme = s.theme)
-                    }
-                    KOptionTile(
-                        stringResource(R.string.s_auto_system), s.autoSwitch && s.autoMode != AUTO_SCHEDULE,
-                        { store.saveSettings { it.copy(autoSwitch = true, autoMode = app.kairn.data.AUTO_SYSTEM) } },
-                        Modifier.weight(1f), height = 66,
-                    ) { AutoPreview(system = true, theme = s.theme) }
-                    KOptionTile(
-                        stringResource(R.string.s_auto_schedule), usesSchedule(s),
-                        { store.saveSettings { it.copy(autoSwitch = true, autoMode = AUTO_SCHEDULE) } },
-                        Modifier.weight(1f), height = 66,
-                    ) { AutoPreview(system = true, theme = s.theme) }
-                }
+                AutoTiles(
+                    off = !s.autoSwitch, system = s.autoSwitch && s.autoMode != AUTO_SCHEDULE, schedule = usesSchedule(s),
+                    theme = s.theme,
+                    onOff = { store.saveSettings { it.copy(autoSwitch = false) } },
+                    onSystem = { store.saveSettings { it.copy(autoSwitch = true, autoMode = app.kairn.data.AUTO_SYSTEM) } },
+                    onSchedule = { store.saveSettings { it.copy(autoSwitch = true, autoMode = AUTO_SCHEDULE) } },
+                )
                 if (usesSchedule(s)) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         TimeChip(stringResource(R.string.s_dark_from), s.nightFrom, Modifier.weight(1f)) { m ->
@@ -696,12 +751,19 @@ internal fun ReadingDefaults(defaults: ReaderPrefs, onChange: (ReaderPrefs) -> U
     }
 
 /**
- * The two surface styles DRAWN, side by side, over the ambient wash currently chosen: Glass lets the wash and its
- * sheen through a translucent panel; Solid covers it with an opaque bordered card. Both previews call the real
- * recipes, so a change to `glassSurface` or to the Solid card changes the tile with it.
+ * The two surface styles DRAWN, side by side, over the ambient wash currently chosen: Glass lets the wash through a
+ * translucent panel; Solid covers it with an opaque bordered card, so the colour survives only in the gaps. Both
+ * previews call the real recipes, so a change to `glassSurface` or to the Solid card changes the tile with it.
  */
 @Composable
-private fun SurfacePreview(glassStyle: Boolean) {
+private fun SurfacePreview(glassStyle: Boolean) = CompositionLocalProvider(LocalWashStrength provides 1f) {
+    SurfacePreviewBody(glassStyle)
+}
+
+/** The two surface styles DRAWN, at a fixed wash strength: this tile compares Glass with Solid, not strength with
+ * strength, and the reader's slider belongs on the ambient preview above it. */
+@Composable
+private fun SurfacePreviewBody(glassStyle: Boolean) {
     // Wash at a preview's strength inside the Glass tile: 150dp of screen would show the tint at its edges only, and
     // then the one thing that separates the two tiles - colour behind and around the panel - would be invisible at
     // this size. Expressed against Glass.WASH so it scales with the backdrop.
@@ -716,6 +778,39 @@ private fun SurfacePreview(glassStyle: Boolean) {
                 else Modifier.solidSurface(shape, elevation = 4.dp),
             ),
         )
+    }
+}
+
+/**
+ * Off / System / Schedule. A row while the three labels fit, a stack when they do not: at 2x "Schedule" broke into
+ * "Schedul" and a lone "e" inside a third of the card, and a word split in half is a worse problem than a taller card.
+ * The break is at the same 1.5x the accent and theme rows use, so the whole page changes shape once, not four times.
+ */
+@Composable
+private fun AutoTiles(
+    off: Boolean, system: Boolean, schedule: Boolean, theme: ThemeId,
+    onOff: () -> Unit, onSystem: () -> Unit, onSchedule: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val offLabel = stringResource(R.string.s_auto_off)
+    val systemLabel = stringResource(R.string.s_auto_system)
+    val scheduleLabel = stringResource(R.string.s_auto_schedule)
+    @Composable
+    fun tile(label: String, selected: Boolean, lit: Boolean, onClick: () -> Unit, m: Modifier) =
+        KOptionTile(label, selected, onClick, m, height = 66) { AutoPreview(system = lit, theme = theme) }
+
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tile(offLabel, off, false, onOff, Modifier.fillMaxWidth())
+            tile(systemLabel, system, true, onSystem, Modifier.fillMaxWidth())
+            tile(scheduleLabel, schedule, true, onSchedule, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            tile(offLabel, off, false, onOff, Modifier.weight(1f))
+            tile(systemLabel, system, true, onSystem, Modifier.weight(1f))
+            tile(scheduleLabel, schedule, true, onSchedule, Modifier.weight(1f))
+        }
     }
 }
 
@@ -757,6 +852,7 @@ private fun TimeChip(label: String, minutes: Int, modifier: Modifier = Modifier,
         )
     }
 }
+
 
 /** A page with three lines of its own ink. */
 @Composable

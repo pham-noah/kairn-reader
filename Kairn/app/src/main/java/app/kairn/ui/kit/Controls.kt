@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.contentDescription
@@ -48,13 +49,23 @@ import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
 import app.kairn.ui.theme.glass
 import app.kairn.ui.theme.glassSurface
+import app.kairn.ui.theme.paintWash
 import app.kairn.ui.theme.readerUi
 import app.kairn.ui.theme.solidSurface
 import app.kairn.data.Accent
 import app.kairn.ui.theme.accentPalette
+import app.kairn.ui.theme.washFor
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 
@@ -104,6 +115,26 @@ fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
     val shape = RoundedCornerShape(12.dp)
     val seg = modifier.fillMaxWidth().clip(shape).padding(3.dp)
     val track = if (glass) seg.background(Glass.well) else seg.background(K.bg).border(1.dp, K.line, shape)
+    // Five font names in five equal segments at 2x truncate to "Def... Lite... Ma...": a segment that cannot say
+    // its own name is not a choice, it is a row of dotted lines. Past 1.5x a control with more than three options
+    // becomes a column of full-width rows, where every name fits and the list reads top to bottom like the
+    // choices it is. Two or three options still fit as segments at any size, and a segmented pair that became a
+    // list would be a worse control than the one that was there.
+    if (LocalDensity.current.fontScale >= 1.5f && options.size > 3) {
+        Column(track, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEachIndexed { i, o ->
+                val on = i == selected
+                val segInteraction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
+                        .pressFeedback(segInteraction, pressedScale = 0.97f)
+                        .then(if (on) Modifier.background(if (glass) Color(0x33FFFFFF) else A.accent) else Modifier)
+                        .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on },
+                    contentAlignment = Alignment.Center,
+                ) { Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = when { on && glass -> K.txt; on -> A.ink; else -> K.mut }) }
+            }
+        }
+    } else {
     Row(track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
@@ -116,6 +147,7 @@ fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                 contentAlignment = Alignment.Center,
             ) { Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = when { on && glass -> K.txt; on -> A.ink; else -> K.mut }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+    }
     }
 }
 
@@ -160,14 +192,42 @@ fun KOptionTile(
 }
 
 /**
- * Ambient swatch: the wash ITSELF in a circle - the same four blooms the backdrop paints, over the app's base
- * colour. PLAIN draws the bare base, which is exactly what it means.
+ * "From the cover" has no colour of its own, so it is drawn as a sweep of the five - the wheel a cover is sampled
+ * from. Shared by the accent row and the ambient row so the same idea looks the same in both.
+ */
+private val coverSweep = Brush.sweepGradient(
+    listOf(Color(0xFF7EE0C3), Color(0xFF80B5EA), Color(0xFFC3A6F0), Color(0xFFE68B9B), Color(0xFFE8B45C), Color(0xFF7EE0C3)),
+)
+
+/** Ink over the sweep: the pastel wheel is light, so a white check on it disappears. */
+private val coverInk = Color(0xFF0B0E10)
+
+/**
+ * Thirteen stops at 30 degrees: enough that no band of the wheel is missing, few enough that a rail or a ring is one
+ * brush instead of thirteen. Shared by the hue rail and by the Custom dot's ring, so the two cannot disagree about
+ * where orange sits.
+ */
+private val spectrumStops = (0..12).map { Color.hsv((it * 30f) % 360f, 0.62f, 0.92f) }
+
+/**
+ * Ambient swatch: the wash itself in a circle - the same blooms the backdrop paints, over the app's base colour.
+ *
+ * The strength is the one thing not to scale. A lead bloom lands near 19% of the base and is a smudge at 46dp, so the
+ * dot is deliberately louder than the backdrop it stands for: its job is telling ten choices apart, and the strip at
+ * the head of the section is the one that says what the wash looks like at the strength the reader picked. What is
+ * NOT faked is the drawing - every bloom sits where the screen puts it, which is how Sunset (along the bottom) and
+ * Ember (out of the corner) stay apart when their hues are six degrees from each other.
+ *
+ * Three choices are not a colour and take a mark instead: Custom carries the wheel it opens as a thin ring, Match is
+ * half a wash with the bare backdrop through the other half, and Plain is an empty circle, which is what it means.
  */
 @Composable
-fun KAmbientSwatch(ambient: Ambient, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    // 2.2x the backdrop's own alphas: 20% colour over 44dp of screen is a smudge, and the swatch has one job -
-    // telling four washes apart.
-    val blooms = remember(ambient) { Glass.blooms(ambient, 2.2f / Glass.WASH) }   // the swatch shows the recipe at full strength
+fun KAmbientSwatch(
+    ambient: Ambient, label: String, selected: Boolean, onClick: () -> Unit,
+    modifier: Modifier = Modifier, hue: Int = 168, coverHue: Int? = null,
+) {
+    val wash = remember(ambient, hue, coverHue) { washFor(ambient, hue, coverHue, SWATCH_STRENGTH / Glass.WASH) }
+    val accent = A.accent
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier.heightIn(min = Dim.tap.dp).pressFeedback(interaction, pressedScale = 0.94f)
@@ -176,27 +236,43 @@ fun KAmbientSwatch(ambient: Ambient, label: String, selected: Boolean, onClick: 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape)
+            Modifier.size(46.dp).clip(CircleShape)
                 .drawBehind {
-                    drawRect(K.bg)
-                    val maxDim = maxOf(size.width, size.height)
-                    blooms.forEach { (f, color) ->
-                        drawRect(
-                            Brush.radialGradient(
-                                colors = listOf(color, Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(f[0] * size.width, f[1] * size.height),
-                                radius = f[2] * maxDim * 0.75f,
-                            ),
-                        )
+                    val radius = size.minDimension / 2f
+                    drawCircle(K.bg)
+                    when (ambient) {
+                        Ambient.PLAIN -> Unit
+                        // The same sweep the accent row uses for "from the cover": one idea, one drawing. A half
+                        // filled circle was tried and it read as a battery indicator, not as a colour taken from art.
+                        Ambient.MATCH -> drawCircle(coverSweep)
+                        else -> {
+                            paintWash(wash)
+                            if (ambient == Ambient.CUSTOM) {
+                                drawCircle(
+                                    Brush.sweepGradient(spectrumStops), radius = radius - 1.5.dp.toPx(),
+                                    style = Stroke(3.dp.toPx()),
+                                )
+                            }
+                        }
                     }
                 }
-                .border(if (selected) 2.dp else 1.dp, if (selected) A.accent else Color(0x33FFFFFF), CircleShape),
+                .border(if (selected) 2.dp else 1.dp, if (selected) accent else Color(0x33FFFFFF), CircleShape),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(Icons.Default.Check, null, tint = K.txt, modifier = Modifier.size(16.dp)) }
+        ) {
+            if (selected) {
+                Icon(Icons.Default.Check, null, tint = if (ambient == Ambient.MATCH) coverInk else K.txt, modifier = Modifier.size(16.dp))
+            }
+        }
         Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) K.txt else K.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/**
+ * How loud a 46dp dot draws a recipe: loud enough that ten of them are ten different circles, and still short of a
+ * flat colour so the blooms keep their shape. It multiplies nothing the reader set - a swatch is a swatch.
+ */
+private const val SWATCH_STRENGTH = 2.4f
 
 /** Switch: 52x32 track, 24dp thumb. */
 @Composable
@@ -247,14 +323,9 @@ fun KAccentSwatch(
 ) {
     val haptics = rememberHaptics()
     val palette = remember(accent) { accentPalette(accent) }
-    // "From the cover" has no colour of its own to draw, so the dot is a sweep of the five - the same wheel a cover
-    // is sampled from. A solid dot would claim a colour the setting does not have.
-    val fill: androidx.compose.ui.graphics.Brush = if (accent == Accent.MATCH) {
-        Brush.sweepGradient(listOf(Color(0xFF7EE0C3), Color(0xFF80B5EA), Color(0xFFC3A6F0), Color(0xFFE68B9B), Color(0xFFE8B45C), Color(0xFF7EE0C3)))
-    } else {
-        androidx.compose.ui.graphics.SolidColor(palette.color)
-    }
-    val ink = if (accent == Accent.MATCH) Color(0xFF0B0E10) else palette.ink
+    // A solid dot would claim a colour the setting does not have, so "from the cover" is the sweep.
+    val fill: Brush = if (accent == Accent.MATCH) coverSweep else androidx.compose.ui.graphics.SolidColor(palette.color)
+    val ink = if (accent == Accent.MATCH) coverInk else palette.ink
     Column(
         modifier.heightIn(min = Dim.tap.dp)
             .clickable(role = Role.RadioButton) { haptics.tick(); onClick() }
@@ -272,7 +343,7 @@ fun KAccentSwatch(
 }
 
 @Composable
-fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, showLabel: Boolean = true) {
     val ui = readerUi(theme)
     val dotInteraction = remember { MutableInteractionSource() }
     Column(modifier.heightIn(min = 48.dp).pressFeedback(dotInteraction, pressedScale = 0.93f)
@@ -285,7 +356,38 @@ fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifie
                 .border(if (selected) 2.dp else 1.dp, if (selected) A.accent else if (ui.light) K.grab else Color(0xFF5B646C), CircleShape),
             contentAlignment = Alignment.Center,
         ) { if (selected) Icon(Icons.Default.Check, null, tint = ui.accent) }
-        Text(theme.name.lowercase().replaceFirstChar(Char::uppercase), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) K.txt else K.mut)
+        if (showLabel) {
+            Text(theme.name.lowercase().replaceFirstChar(Char::uppercase), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) K.txt else K.mut)
+        }
+    }
+}
+
+/**
+ * The page tones, with names under them while there is room for the names.
+ *
+ * Three screens drew this row by hand - Settings, the Display sheet, onboarding - and none of them said what
+ * happens when the type goes up. At 2x the five names ran together into "Light Sepia Gray Dark Black": one
+ * line that names nothing, beside five dots that already carry their own colour. Past 1.5x the dots keep
+ * their shape and the chosen name is printed once beneath them, because someone who has enlarged the type is
+ * after confirmation, not a legend.
+ */
+@Composable
+fun KThemeRow(
+    themes: List<ThemeId>, selected: ThemeId, modifier: Modifier = Modifier,
+    arrangement: Arrangement.Horizontal = Arrangement.SpaceBetween, onPick: (ThemeId) -> Unit,
+) {
+    val names = LocalDensity.current.fontScale < 1.5f
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
+            themes.forEach { t -> KThemeSwatch(t, t == selected, { onPick(t) }, showLabel = names) }
+        }
+        if (!names) {
+            Text(
+                selected.name.lowercase().replaceFirstChar(Char::uppercase),
+                style = KType.small, color = K.mut,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -325,12 +427,63 @@ fun KSlider(
     )
 }
 
+/**
+ * A hue rail: the colour wheel laid flat, because a row of named washes cannot hold the one colour a reader has in
+ * mind. The rail IS the spectrum rather than a slider with a rainbow painted behind it - a thumb on a hidden scale
+ * asks the reader to guess where 197 degrees sits. Tap or scrub; the caller commits on release.
+ */
+@Composable
+fun KHueStrip(
+    hue: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
+    onFinished: () -> Unit = {}, description: String? = null,
+) {
+    val stops = spectrumStops
+    fun pick(x: Float, width: Int) = ((x / width.coerceAtLeast(1)) * 359f).roundToInt().coerceIn(0, 359)
+    Box(
+        modifier.fillMaxWidth().height(40.dp).then(
+            if (description == null) Modifier
+            else Modifier.semantics { contentDescription = description; stateDescription = "$hue°" },
+        ).pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                onChange(pick(down.position.x, size.width))
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull() ?: break
+                    if (!change.pressed) break
+                    onChange(pick(change.position.x, size.width))
+                }
+                onFinished()
+            }
+        },
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+            val r = size.height / 2f
+            // An 8dp radius, not r: a bar whose corners are half its height is a pill, and the app does not have
+            // pills. The rail is a control the width of the card, and it has to look like one.
+            drawRoundRect(Brush.horizontalGradient(stops, startX = 0f, endX = size.width), cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()))
+            // A ring, not a filled dot: at 26dp a solid thumb covers the colour it is standing on.
+            val x = (hue / 359f) * size.width
+            drawCircle(Color(0xFF0E1114).copy(alpha = 0.55f), radius = r + 3f, center = Offset(x, r))
+            drawCircle(Color.White, radius = r - 1f, center = Offset(x, r), style = Stroke(width = 3f))
+        }
+    }
+}
+
 /** Label on the left, live value on the right, then the slider. */
 @Composable
 fun KControl(label: String, valueText: String, content: @Composable () -> Unit) {
     Column(Modifier.padding(top = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = KType.label.copy(color = K.txt)); Text(valueText, style = KType.small)
+        // "Brightness, this app only" beside "System" is one line at 1x and "onlySyste" at 2x - the two labels run
+        // into each other and neither can be read. Past 1.5x the value takes its own line, right-aligned, where it
+        // still sits above the slider it belongs to.
+        if (LocalDensity.current.fontScale >= 1.5f) {
+            Text(label, style = KType.label.copy(color = K.txt))
+            Text(valueText, style = KType.small, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(label, style = KType.label.copy(color = K.txt)); Text(valueText, style = KType.small)
+            }
         }
         content()
     }

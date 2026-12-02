@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import app.kairn.data.OpenPrefetch
 import androidx.core.net.toUri
 import app.kairn.data.Accent
+import app.kairn.data.Ambient
 import app.kairn.data.CoverAccent
 
 class MainActivity : AppCompatActivity() {
@@ -50,13 +51,15 @@ class MainActivity : AppCompatActivity() {
             // The shelf has no single book, so "match the cover" means the one you were last in: the app takes on
             // the colour of the book it is between readings of, and changes when you open another.
             val books by app.store.books.collectAsState()
-            val coverAccent = if (s.accent == Accent.MATCH) {
+            // Ambient.MATCH asks the same question for the wash, so the cover is read when either setting wants it.
+            val coverAccent = if (s.accent == Accent.MATCH || s.ambient == Ambient.MATCH) {
                 remember(books) {
                     books.maxByOrNull { it.lastRead }?.let { CoverAccent.of(this@MainActivity, app.store, it) }
                 }
             } else null
             KairnTheme(
                 glass = s.glass, ambient = s.ambient, haptics = s.haptics, accent = s.accent, coverAccent = coverAccent,
+                washStrength = s.washStrength, washHue = s.washHue,
             ) { AppShell(deps, ::openBook) }
         }
     }

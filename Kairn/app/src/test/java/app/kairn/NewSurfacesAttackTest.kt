@@ -6,7 +6,6 @@ import app.kairn.data.Catalog
 import app.kairn.data.EpubMeta
 import app.kairn.data.EpubOpf
 import app.kairn.data.Opds
-import app.kairn.data.OpdsFeed
 import app.kairn.data.Status
 import app.kairn.data.Store
 import app.kairn.ui.ReaderLogic

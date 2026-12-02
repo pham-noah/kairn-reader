@@ -25,8 +25,6 @@ data class ReadingStats(
         return copy(days = days + (day to minutesOn(day) + minutes))
     }
 
-    fun markFinished(id: String): ReadingStats = copy(finished = finished + id)
-
     /** The last [n] days, oldest first, including days with nothing read. */
     fun recent(n: Int = 7, today: LocalDate = LocalDate.now()): List<Pair<LocalDate, Int>> =
         (n - 1 downTo 0).map { back -> today.minusDays(back.toLong()) }.map { d -> d to minutesOn(d.toString()) }

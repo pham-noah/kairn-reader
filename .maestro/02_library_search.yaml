@@ -1,0 +1,21 @@
+appId: app.kairn
+name: Library — search field filters inline and clears
+---
+- launchApp
+# Onboarding is skipped here: this flow runs after 01, or on an install already past it.
+- tapOn:
+    text: "Skip for now"
+    optional: true
+- tapOn:
+    text: "Skip"
+    optional: true
+- assertVisible: "Library"
+- tapOn: "Search library"
+# The icon opens the field; the field itself still needs the tap before keys go in.
+- tapOn: "Search title or author"
+- inputText: "zzzz"
+# The shelf filters as it types, so an impossible query leaves nothing on the shelf.
+- assertNotVisible: "Kairn Time Test"
+- eraseText: 4
+- back
+- assertVisible: "Kairn Time Test"

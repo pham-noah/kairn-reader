@@ -476,4 +476,9 @@
     <string name="s_preset_standard">Estándar</string>
     <string name="s_preset_voice">Voz</string>
     <string name="s_preset_from_cover">De la portada</string>
+    <string name="s_ambient_intensity">Intensidad</string>
+    <string name="s_ambient_whisper">Susurro</string>
+    <string name="s_ambient_flood">Inundar</string>
+    <string name="s_ambient_hue">Tono</string>
+    <string name="s_ambient_match_hint">Toma su color de la portada del libro que estás leyendo</string>
 </resources>

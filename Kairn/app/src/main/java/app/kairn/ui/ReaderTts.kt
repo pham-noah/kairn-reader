@@ -322,10 +322,4 @@ internal class ReaderTts(
             first = false
         }
     }
-
-    @androidx.annotation.VisibleForTesting
-    internal fun slotForTest(speaker: String): Int = slotFor(speaker)
-
-    @androidx.annotation.VisibleForTesting
-    internal fun speakerCount(): Int = pieces.map { it.speaker }.distinct().size
 }

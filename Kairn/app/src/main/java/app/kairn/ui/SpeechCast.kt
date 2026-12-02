@@ -51,9 +51,6 @@ object SpeechCast {
     /** A capitalised word, up to three of them in a row: "Frodo", "Mr. Darcy", "Ursula K. Le Guin". */
     private val NAME = Regex("\\b(\\p{Lu}[\\p{L}'’\\-]{1,20}(?:\\s+\\p{Lu}[\\p{L}'’\\-]{1,20}){0,2})\\b")
 
-    /** How far from the quote an attribution may sit. Beyond this the sentence has moved on. */
-    private const val WINDOW = 200
-
     /**
      * The whole text, split by speaker. Adjacent spans with the same speaker are merged, so a chapter with no
      * dialogue is one narrator span and the caller can skip the cast entirely.

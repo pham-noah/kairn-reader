@@ -41,12 +41,4 @@ object OpenPrefetch {
         val d = warmed.remove(uri) ?: return null
         return runCatching { d.await() }.getOrNull()
     }
-
-    /** Close every publication that was warmed and never taken. */
-    suspend fun discardAll() {
-        for (k in warmed.keys.toList()) {
-            val d = warmed.remove(k) ?: continue
-            runCatching { d.await()?.close() }
-        }
-    }
 }

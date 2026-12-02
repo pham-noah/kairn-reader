@@ -177,7 +177,6 @@ class Library(private val ctx: Context, private val store: Store, private val re
                 uri.toString(), null, broken = true,
             )
         }
-        val destUri = Uri.fromFile(dest).toString()
         val before = store.books.value.map { it.id to it.uri }.toMap()
         val book = addBook(Uri.fromFile(dest), null, name.removeSuffix(".epub"))
         // The book was already known: the record now points at this copy, so the previous private copy is an
@@ -250,7 +249,6 @@ class Library(private val ctx: Context, private val store: Store, private val re
     @Volatile private var lastScanEnd = -SCAN_MIN_INTERVAL_MS
     private companion object {
         const val SCAN_MIN_INTERVAL_MS = 30_000L
-        const val SWEEP_EVERY_MS = 24 * 60 * 60 * 1000L
     }
 
 

@@ -75,13 +75,12 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
                 else -> {
                     Text(stringResource(R.string.s_pick_your_look), style = KType.onboardingTitle, modifier = Modifier.padding(top = 26.dp, bottom = 14.dp))
                     Text(stringResource(R.string.s_dark_is_the_default_you_can_change_it_in), style = KType.body.copy(fontSize = 16.sp, lineHeight = 23.sp, color = K.mut), modifier = Modifier.widthIn(max = 300.dp))
-                    Row(Modifier.padding(top = 26.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        // Every theme the reader offers, in the same page-tone order as the Display sheet:
-                        // a look that is missing here reads as a look that does not exist.
-                        listOf(ThemeId.LIGHT, ThemeId.SEPIA, ThemeId.GRAY, ThemeId.DARK, ThemeId.BLACK).forEach { t ->
-                            KThemeSwatch(t, current.theme == t, { store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) } })
-                        }
-                    }
+                    // Every theme the reader offers, in the same page-tone order as the Display sheet:
+                    // a look that is missing here reads as a look that does not exist.
+                    KThemeRow(
+                        listOf(ThemeId.LIGHT, ThemeId.SEPIA, ThemeId.GRAY, ThemeId.DARK, ThemeId.BLACK),
+                        current.theme, Modifier.padding(top = 26.dp),
+                    ) { t -> store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) } }
                     val ui = readerUi(current.theme)
                     Text(stringResource(R.string.s_call_me_ishmael_some_years_ago_never_min), fontFamily = KFonts.serif, fontSize = 17.sp, lineHeight = 27.sp, color = ui.text,
                         modifier = Modifier.padding(top = 22.dp).fillMaxWidth().clip(RoundedCornerShape(Dim.card.dp)).background(ui.page).border(1.dp, K.line, RoundedCornerShape(Dim.card.dp)).padding(18.dp))

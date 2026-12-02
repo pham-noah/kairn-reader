@@ -12,7 +12,6 @@ import org.junit.Assert.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * A book arrives the way every book arrives: `importShared` copies the file into the app's own directory
