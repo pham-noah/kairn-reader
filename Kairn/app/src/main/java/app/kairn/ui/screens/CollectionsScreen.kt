@@ -33,6 +33,7 @@ import app.kairn.ui.kit.*
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
+import app.kairn.ui.theme.ambientWash
 
 /** L-08: "Your collections" (shelves you fill) and "Tags" (quick labels) on one tab. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -55,7 +56,46 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
         (settings.extraTags + byTag.keys).distinct().sortedBy { it.lowercase() }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad.dp).padding(bottom = 24.dp)) {
+    // The sheets on this tab are lensed too: same rule as the library, they are drawn in this window so the
+    // shader can bend the list behind them. Below Android 13, or in Solid, they stay dialogs.
+    val lensed = settings.glass && lensAvailable()
+    val lensFlag = LocalLensSheetOpen.current
+    val openCreate = creating
+    val openManage = manage
+    SideEffect { lensFlag.value = lensed && (openCreate != null || openManage != null) }
+    DisposableEffect(Unit) { onDispose { lensFlag.value = false } }
+    val sheetTitle = when {
+        openCreate != null -> stringResource(R.string.s_new)
+        openManage != null -> if (openManage.second == 0) stringResource(R.string.s_collection) else stringResource(R.string.s_tag_2)
+        else -> null
+    }
+    // A slot is a composable receiver lambda, so the type has to be on the declaration.
+    val sheetSlot: (@Composable ColumnScope.() -> Unit)? = if (!lensed) null else when {
+        openCreate != null -> ({
+            NewLabelBody(openCreate) { k, n ->
+                store.saveSettings { s ->
+                    if (k == 0) s.copy(shelves = (s.shelves + n).distinct()) else s.copy(extraTags = (s.extraTags + n).distinct())
+                }
+                creating = null
+            }
+        })
+        openManage != null -> ({
+            ManageLabelBody(
+                openManage.first, openManage.second,
+                onRename = { n -> store.renameLabel(openManage.second, openManage.first, n); manage = null },
+                onDelete = { confirmDelete = openManage },
+            )
+        })
+        else -> null
+    }
+    LensedSheetHost(
+        flow = settings.glassFlow,
+        title = sheetTitle,
+        onDismiss = { creating = null; manage = null },
+        sheet = sheetSlot,
+    ) {
+    Box(Modifier.fillMaxSize().then(if (lensed) Modifier.ambientWash(1f) else Modifier)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad.dp).padding(bottom = 24.dp + LocalBarInset.current)) {
         KScreenHeader(stringResource(R.string.tab_collections), Modifier.padding(top = 16.dp)) { KIconButton(Icons.Default.Add, stringResource(R.string.s_new), { creating = 0 }, bordered = true) }
         KGroup(stringResource(R.string.s_group_your_collections)) {
             if (collections.isEmpty()) Text(stringResource(R.string.s_no_collections_yet_a_collection_groups_b), style = KType.small, modifier = Modifier.padding(horizontal = 4.dp))
@@ -86,6 +126,8 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
         }
     }
 
+    // Below Android 13, or in Solid, these are the dialogs they have always been.
+    if (!lensed) {
     creating?.let { first ->
         var kind by remember { mutableIntStateOf(first) }
         var name by remember { mutableStateOf("") }
@@ -117,6 +159,9 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
             KButton(stringResource(R.string.delete_kind, stringResource(if (kind == 0) R.string.s_collection_2 else R.string.s_tag_3)), { confirmDelete = name to kind }, style = KButtonStyle.Danger)
         }
     }
+    }
+    }
+    }
 
     confirmDelete?.let { (name, kind) ->
         val count = books.count { (if (kind == 0) it.collections else it.tags).contains(name) }
@@ -133,6 +178,37 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
             containerColor = K.surf2,
         )
     }
+}
+
+/** Making a collection or a tag: the two differ only in what the name is filed as. */
+@Composable
+private fun NewLabelBody(first: Int, onCreate: (kind: Int, name: String) -> Unit) {
+    val kinds = listOf(R.string.s_kind_collection, R.string.s_kind_tag)
+    var kind by remember { mutableIntStateOf(first) }
+    var name by remember { mutableStateOf("") }
+    KSegmented(kinds.map { stringResource(it) }, kind, { kind = it })
+    Text(
+        if (kind == 0) stringResource(R.string.s_a_collection_groups_books_you_choose_lik)
+        else stringResource(R.string.s_a_tag_is_a_quick_label_a_book_can_have_m),
+        style = KType.small, modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+    )
+    KField(name, { name = it }, placeholder = if (kind == 0) stringResource(R.string.s_collection_name) else stringResource(R.string.s_tag_name))
+    Spacer(Modifier.height(16.dp))
+    KButton(stringResource(R.string.s_create), { onCreate(kind, name.trim()) }, enabled = name.isNotBlank())
+}
+
+/** Rename or delete one collection or tag. */
+@Composable
+private fun ManageLabelBody(name0: String, kind: Int, onRename: (String) -> Unit, onDelete: () -> Unit) {
+    var text by remember(name0, kind) { mutableStateOf(name0) }
+    KField(text, { text = it }, label = if (kind == 0) stringResource(R.string.s_collection_name_2) else stringResource(R.string.s_tag_name_2))
+    Spacer(Modifier.height(14.dp))
+    KButton(stringResource(R.string.s_save_name), { onRename(text.trim()) }, enabled = text.isNotBlank() && text.trim() != name0)
+    Spacer(Modifier.height(10.dp))
+    KButton(
+        stringResource(R.string.delete_kind, stringResource(if (kind == 0) R.string.s_collection_2 else R.string.s_tag_3)),
+        onDelete, style = KButtonStyle.Danger,
+    )
 }
 
 /** kind 0 = collection (settings.shelves + Book.collections), kind 1 = tag (settings.extraTags + Book.tags). */

@@ -1,7 +1,9 @@
 package app.kairn.ui.kit
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,10 +18,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +35,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size as GSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
@@ -92,6 +101,7 @@ fun KChip(
     val haptics = rememberHaptics()
     Row(
         modifier.heightIn(min = Dim.tap.dp).then(surface).pressFeedback(interaction, pressedScale = 0.95f)
+            .pressLight(interaction, shape, 0.8f)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = { haptics.tick(); onClick() })
             .semantics { this.selected = selected }
             .padding(horizontal = if (centered) 10.dp else 14.dp),
@@ -142,6 +152,7 @@ fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             Box(
                 Modifier.weight(1f).heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
                     .pressFeedback(segInteraction, pressedScale = 0.97f)
+                    .pressLight(segInteraction, RoundedCornerShape(9.dp), 0.7f)
                     .then(if (on) Modifier.background(if (glass) Color(0x33FFFFFF) else A.accent) else Modifier)
                     .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on },
                 contentAlignment = Alignment.Center,
@@ -203,11 +214,11 @@ private val coverSweep = Brush.sweepGradient(
 private val coverInk = Color(0xFF0B0E10)
 
 /**
- * Thirteen stops at 30 degrees: enough that no band of the wheel is missing, few enough that a rail or a ring is one
- * brush instead of thirteen. Shared by the hue rail and by the Custom dot's ring, so the two cannot disagree about
+ * Twenty-five stops at 15 degrees: at 30 the rail drew thirteen visible bands, which read as a legend rather than a
+ * spectrum. Still one brush for the rail and one for the ring, so they cannot disagree about where orange sits. Shared by the hue rail and by the Custom dot's ring, so the two cannot disagree about
  * where orange sits.
  */
-private val spectrumStops = (0..12).map { Color.hsv((it * 30f) % 360f, 0.62f, 0.92f) }
+private val spectrumStops = (0..24).map { Color.hsv((it * 15f) % 360f, 0.62f, 0.92f) }
 
 /**
  * Ambient swatch: the wash itself in a circle - the same blooms the backdrop paints, over the app's base colour.
@@ -294,8 +305,29 @@ fun KSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = 
     Box(
         Modifier.size(52.dp, 32.dp).clip(CircleShape).background(track.value),
     ) {
-        // No Modifier.shadow on the thumb: it allocates a RenderNode, and there is one per switch. The
-        Box(Modifier.offset { IntOffset(thumbX.value.roundToPx(), 4.dp.roundToPx()) }.size(24.dp).clip(CircleShape).background(if (checked) A.ink else Color(0xFFE8ECEE)))
+        // The thumb is the same small piece of glass as a slider knob, so it gets the same two cues: a darker
+        // edge where the surface turns away, and one rim. Without them a 24dp disc on a 32dp track is a dot.
+        // Still no Modifier.shadow: that allocates a RenderNode, and there is one of these per switch.
+        Box(
+            Modifier.offset { IntOffset(thumbX.value.roundToPx(), 4.dp.roundToPx()) }.size(24.dp).clip(CircleShape)
+                .background(if (checked) A.ink else Color(0xFFE8ECEE)),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.55f to Color.Transparent,
+                            0.88f to Color.Black.copy(alpha = 0.10f),
+                            1f to Color.Black.copy(alpha = 0.26f),
+                        ),
+                        center = center, radius = r,
+                    ),
+                    radius = r,
+                )
+                drawCircle(color = Color.White.copy(alpha = 0.28f), radius = r - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+            }
+        }
     }
     }
 }
@@ -399,30 +431,126 @@ fun KSlider(
     accent: Color = A.accent, onFinished: (() -> Unit)? = null, trackColor: Color = K.track,
     description: String? = null, stateText: String? = null,
     /**
+     * The rail painted as the thing it sets, instead of one flat accent fill: dark-to-lit for brightness,
+     * cold-to-warm for the light, page-to-wash for how loud the ambient is. A plain slider says "some number
+     * between two ends"; a painted one says which end is which without a label, which is the whole job.
+     */
+    brush: Brush? = null,
+    /** Detent spacing for the hand: a tick each time the value crosses a step. 0 disables. */
+    step: Float = 0f,
+    /**
      * The knob. Defaults to the accent, because a knob is the one part of a slider that must be findable at a
      * glance; it used to be a fixed near-white, which vanished on the light and sepia reader chrome the moment
      * the slider stopped sitting on dark glass.
      */
     thumbColor: Color = accent,
 ) {
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val held by interaction.collectIsPressedAsState()
+    // The knob lifts under the finger. It is the smallest possible "yes, I have it", and on a 24dp dot it is
+    // the only place the gesture can be acknowledged at all.
+    val onGlass = glass
+    val knob by animateDpAsState(
+        if (held) 30.dp else 24.dp,
+        spring(stiffness = Spring.StiffnessMediumLow), label = "knob",
+    )
+    if (step > 0f) {
+        // A tick per detent crossed. Without it a slider is silent until the finger stops, so a long rail is
+        // one continuous guess; the tick turns it into countable notches.
+        var mark by remember(range, step) { mutableIntStateOf(((value - range.start) / step).toInt()) }
+        LaunchedEffect(value, range, step) {
+            val next = ((value - range.start) / step).toInt()
+            if (next != mark) { mark = next; haptics.tick() }
+        }
+    }
     Slider(
         value, onChange,
         modifier.heightIn(min = 32.dp).then(
             if (description == null) Modifier
             else Modifier.semantics { contentDescription = description; stateDescription = stateText.orEmpty() },
         ),
-        valueRange = range, onValueChangeFinished = onFinished,
+        valueRange = range, onValueChangeFinished = onFinished, interactionSource = interaction,
         colors = SliderDefaults.colors(thumbColor = thumbColor, activeTrackColor = accent, inactiveTrackColor = trackColor),
-        thumb = { Box(Modifier.size(24.dp).shadow(2.dp, CircleShape).background(thumbColor, CircleShape)) },
+        thumb = {
+            // The knob is a lens, not a dot. The rail shows *through* it, squeezed into a band at the lens's
+            // middle, and the body is shaded spherically - two things that make a small solid piece of glass
+            // instead of a painted circle. The rail's colour is known right here, so this is analytic: no backdrop
+            // capture, no RenderEffect, one Canvas.
+            Box(
+                Modifier.size(knob).shadow(if (held) 6.dp else 2.dp, CircleShape)
+                    .background(thumbColor, CircleShape),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val r = size.minDimension / 2f
+                    val rim = 1.dp.toPx()
+                    val bandH = (size.height * 0.15f).coerceAtLeast(2.dp.toPx())
+                    drawRoundRect(
+                        color = accent.copy(alpha = if (onGlass) 0.5f else 0.28f),
+                        topLeft = Offset(size.width * 0.15f, center.y - bandH / 2f),
+                        size = GSize(size.width * 0.70f, bandH),
+                        cornerRadius = CornerRadius(bandH / 2f),
+                    )
+                    // The surface turns away from the viewer at the edge, and a turned surface is a darker one.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.52f to Color.Transparent,
+                                0.88f to Color.Black.copy(alpha = 0.14f),
+                                1f to Color.Black.copy(alpha = 0.34f),
+                            ),
+                            center = center, radius = r,
+                        ),
+                        radius = r,
+                    )
+                    // One highlight, up and left, where a key light lands on a sphere this small.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(0f to Color.White.copy(alpha = 0.30f), 1f to Color.Transparent),
+                            center = Offset(size.width * 0.34f, size.height * 0.27f), radius = r * 0.62f,
+                        ),
+                        radius = r,
+                    )
+                    drawCircle(color = Color.White.copy(alpha = 0.30f), radius = r - rim / 2f, style = Stroke(rim))
+                }
+            }
+        },
         // Material draws a stop indicator at the far end of the rail - a lone dot that, next to this 24dp knob,
         // reads as a second thumb sitting at the maximum. The rail is drawn here instead: one capsule filled to
         // the value, nothing else on it.
         track = { st ->
             val span = range.endInclusive - range.start
             val f = if (span <= 0f) 0f else ((st.value - range.start) / span).coerceIn(0f, 1f)
-            Box(
-                Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(trackColor),
-            ) { Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(accent)) }
+            if (brush == null) {
+                // One rail language for the whole app. The travelled part is a lit capsule - brightest under the
+                // thumb and falling away towards the start - with a hairline of light along the track's top edge.
+                // A flat accent bar here and a painted gradient on the Flow slider read as two different controls
+                // that happen to share a thumb.
+                Canvas(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))) {
+                    val radius = CornerRadius(size.height / 2f)
+                    drawRoundRect(trackColor, size = GSize(size.width, size.height), cornerRadius = radius)
+                    val filled = size.width * f
+                    if (filled > 0.5f) {
+                        drawRoundRect(
+                            Brush.horizontalGradient(
+                                listOf(accent.copy(alpha = 0.55f), accent), startX = 0f, endX = filled,
+                            ),
+                            size = GSize(filled, size.height), cornerRadius = radius,
+                        )
+                    }
+                    drawLine(
+                        Color.White.copy(alpha = 0.10f),
+                        Offset(0f, 0.5f), Offset(size.width, 0.5f), strokeWidth = 1f,
+                    )
+                }
+            } else {
+                // The whole rail is the axis and nothing on it is filled: on a painted rail the gradient is the
+                // label (cold to warm, dark to lit, quiet to loud) and the thumb is the only mark of position.
+                // A fill over a gradient reads backwards - the travelled half is the dim half.
+                Canvas(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))) {
+                    drawRoundRect(brush, size = GSize(size.width, size.height), cornerRadius = CornerRadius(size.height / 2))
+                }
+            }
         },
     )
 }
@@ -438,6 +566,7 @@ fun KHueStrip(
     onFinished: () -> Unit = {}, description: String? = null,
 ) {
     val stops = spectrumStops
+    val haptics = rememberHaptics()
     fun pick(x: Float, width: Int) = ((x / width.coerceAtLeast(1)) * 359f).roundToInt().coerceIn(0, 359)
     Box(
         modifier.fillMaxWidth().height(40.dp).then(
@@ -446,12 +575,22 @@ fun KHueStrip(
         ).pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                // This rail owns a horizontal drag, and it sits inside the shell's tab swipe. A gesture that never
+                // consumes its changes is handed to that parent once the move passes touch slop: the tab animated
+                // away under the finger and the hue froze where the swipe began. Claiming each change keeps it.
+                down.consume()
+                var lastMark = hue / 30
                 onChange(pick(down.position.x, size.width))
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull() ?: break
+                    change.consume()
                     if (!change.pressed) break
-                    onChange(pick(change.position.x, size.width))
+                    val next = pick(change.position.x, size.width)
+                    // A tick per 30 degrees: the rail has no detents, so the hand needs to hear where it landed.
+                    val mark = next / 30
+                    if (mark != lastMark) { lastMark = mark; haptics.tick() }
+                    onChange(next)
                 }
                 onFinished()
             }
@@ -462,10 +601,13 @@ fun KHueStrip(
             // An 8dp radius, not r: a bar whose corners are half its height is a pill, and the app does not have
             // pills. The rail is a control the width of the card, and it has to look like one.
             drawRoundRect(Brush.horizontalGradient(stops, startX = 0f, endX = size.width), cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()))
-            // A ring, not a filled dot: at 26dp a solid thumb covers the colour it is standing on.
+            // A ring, not a filled dot: at 26dp a solid thumb covers the colour it is standing on. The inside is
+            // the hue it is on, so scrubbing changes the thumb as well as the rail - the one place a colour
+            // control can show its value without a label.
             val x = (hue / 359f) * size.width
-            drawCircle(Color(0xFF0E1114).copy(alpha = 0.55f), radius = r + 3f, center = Offset(x, r))
-            drawCircle(Color.White, radius = r - 1f, center = Offset(x, r), style = Stroke(width = 3f))
+            drawCircle(Color(0xFF0E1114).copy(alpha = 0.45f), radius = r + 3f, center = Offset(x, r))
+            drawCircle(Color.hsv(hue.toFloat(), 0.62f, 0.92f), radius = r - 1f, center = Offset(x, r))
+            drawCircle(Color.White, radius = r - 0.5f, center = Offset(x, r), style = Stroke(width = 2.5f))
         }
     }
 }

@@ -1,0 +1,4 @@
+Every sheet now bends the page behind it, on Android 13 and up.
+Flow is a slider between still glass and liquid, with a preview that answers the thumb.
+One grabber, one scrim and one height for every sheet, at any type size.
+Read aloud no longer freezes the reader while the voice engine starts.

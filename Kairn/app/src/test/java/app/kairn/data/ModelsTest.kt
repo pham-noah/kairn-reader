@@ -2,6 +2,7 @@ package app.kairn.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -194,5 +195,28 @@ class ModelsTest {
 
     @Test fun `no bar order at all means the default order`() {
         assertEquals(BarItem.DEFAULT_ORDER, AppSettings.from(JSONObject()).barOrder)
+    }
+
+    /**
+     * The lens setting: a number now, not a switch. It must survive a save, a file written for the switch must
+     * still read back as fully on or fully off, and a file written before the lens existed must read as liquid -
+     * the flowing glass is the default, and an absent key is not an opt-out.
+     */
+    @Test fun `the glass flow survives a round-trip and migrates the old switch`() {
+        val before = AppSettings(glassFlow = 0.35f)
+        val after = AppSettings.from(JSONObject(before.toJson().toString()))
+        assertEquals("the chosen flow was lost", 0.35f, after.glassFlow, 0.001f)
+        assertEquals(
+            "an old Still file must read as no flow",
+            0f, AppSettings.from(JSONObject().put("liquidGlass", false)).glassFlow, 0.001f,
+        )
+        assertEquals(
+            "an old Liquid file must read as full flow",
+            1f, AppSettings.from(JSONObject().put("liquidGlass", true)).glassFlow, 0.001f,
+        )
+        assertEquals(
+            "a file without either key must not turn the motion off",
+            1f, AppSettings.from(JSONObject()).glassFlow, 0.001f,
+        )
     }
 }

@@ -1006,3 +1006,52 @@ ambient code is larger than the seven declarations it displaced.
 (`onboarding-huge`, `sheet-display-huge`) and the Maestro flows, not by a person reading on a phone, and the
 shot harness renders on its own flat backdrop, which is exactly the blind spot that hid 1.1.11's `ScrollFade`
 band. A reading pass on a device is the first thing to do before 1.1.14.
+
+## 1.1.14 - released 2026-12-03
+
+**What this release is.** The glass became something you can see, and one real reader defect got fixed.
+
+- **Sheets are a lens.** `ui/kit/Lens.kt` bends the screen behind a sheet with an AGSL `RuntimeShader` on API 33
+  and up, for every sheet in the library tab and the shell's own two. Three rules cost a device pass each: the
+  uniforms are read when the effect is *constructed*, so it is rebuilt inside `graphicsLayer` every frame; the
+  shader samples only its own layer, so the host paints the same wash inside it; and the tab bar stands down
+  while a sheet covers the window. Dispersion stays in the outer band (`smoothstep(0.80, 1.0, bevel)`, 2px, mix
+  0.45). Android 12 gets a Haze 1.5.4 backdrop blur; below API 33 the old dialog sheet runs unchanged.
+- **Flow replaced Still/Liquid.** `AppSettings.glassFlow` is a 0..1 float, read with the old boolean as its
+  fallback (`optDouble("glassFlow") ?: liquidGlass`), so a saved choice survives; the old two words are the
+  rail's end captions. At 0 the lens still bends and stands still, and reduced motion outranks the slider.
+- **One material.** `Overlays.kt` owns the single `SheetGrabber` and the `SHEET_SCRIM_LENS/SOLID/PLAIN` values,
+  so the AGSL host and the Material sheet no longer disagree about handle and dimness; `KSubHeader` wears the
+  same plate the bar does; the nav pill and the selected tab sit on one glass recipe; `KSlider`'s rail is a lit
+  capsule with a hairline.
+- **Four sheet defects, found by opening every sheet on a phone.** A pane taller than the screen drew its
+  grabber and title under the status bar and left the last fields past the bottom edge - capped at
+  `screenHeightDp - statusBars.getTop - 28.dp` with only the body scrolling. A sheet that closed itself from its
+  own button never reset the lens and left the app as a permanent full-screen blur - the effect is gated on the
+  content being non-null and progress snaps to 0. Two detail buttons share the row evenly instead of breaking a
+  label over three lines. A backup filename ellipsises instead of breaking mid-word.
+- **Read aloud no longer ANRs.** Tapping it logged *Input dispatching timed out, waited 5004ms* and *tts first
+  audio 83350ms (init took 2855ms)*: `TextToSpeech`'s constructor binds the engine on the calling thread, and
+  `ReaderLogic.ttsPieces` walks the whole chapter. Both now run on a `HandlerThread` the engine owns, with every
+  listener callback hopping back to `main` before it touches state and a `generation` token dropping a split that
+  a `stop()`, a preview or a newer `speak()` overtook. `pendingInit` parks an init status that arrives before the
+  engine hop; `shutdown()` quits the thread.
+
+**Verified:** 412 JVM tests on debug (364 ran, 48 skipped - all `Shots`), 0 failures; `lintDebug` 0 errors, 30
+warnings, 1 hint; `:app:assembleDebugAndroidTest` compiled, which is the check an interface change needs;
+`testDebugUnitTest assembleDebugAndroidTest lintDebug assembleRelease` 4m46s from a deleted
+`outputs/apk/release/`. `aapt2 dump badging` reads `versionCode='31' versionName='1.1.14'`; `apksigner` reads
+`CN=Kairn` with digest `69086f40…`, equal to 1.1.13's, so it installs over it. The APK is 6,551,096 bytes, 58,797
+larger than 1.1.13 (the lens, the Flow preview and the TTS threading).
+
+**Device evidence:** emulator-5554 (540x1200, 240dpi), Glass theme. Every sheet opened and screenshotted: book
+detail, actions, edit details, add to a collection, new collection, Collections, Reading defaults, Stats,
+Language, licences, Backup and restore, reader contents. Read aloud on a normal chapter: engine bound off the
+main thread, `tts pieces 2 in 19ms`, first audio 233ms, highlight following past 23% of the chapter, no ANR, and
+the engine thread gone after leaving the reader.
+
+**Not measured:** no physical phone. Sub-500ms motion, real TTS latency and audio output are unobserved; the
+pause button could not be driven from the shell because the reader's bars fold about four seconds after a touch.
+On a synthetic 2.8M-character chapter the split still takes a long time - off the UI thread now, so it waits
+rather than freezes, but it is not fast. `Restore from a file`'s picker never rendered in three attempts and is
+still unverified.

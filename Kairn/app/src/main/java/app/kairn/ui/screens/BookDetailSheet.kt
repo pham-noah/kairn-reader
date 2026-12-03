@@ -81,6 +81,29 @@ fun BookDetailSheet(
     /** Null in a JVM test: the OPF is only re-read for a record imported before 1.0. */
     library: Library? = null,
 ) {
+    KSheet(onClose, stringResource(R.string.s_about_this_book)) {
+        BookDetailBody(book, store, onClose, onOpen, onEdit, onRemove, library)
+    }
+}
+
+/**
+ * The same sheet as [BookDetailSheet], with the sheet left to the caller.
+ *
+ * The lensed sheet is not a Dialog - it is drawn in the app's own window, on top of the screen, so the shader
+ * can bend what is behind it. That means the body has to be placeable by whoever owns the window, which is the
+ * only reason this is a separate function from the one that wraps it in a `KSheet`.
+ */
+@Composable
+fun BookDetailBody(
+    book: Book,
+    store: Store,
+    onClose: () -> Unit,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    /** Null in a JVM test: the OPF is only re-read for a record imported before 1.0. */
+    library: Library? = null,
+) {
     val ctx = LocalContext.current
     var detail by remember(book.id) { mutableStateOf(book) }
     var expanded by rememberSaveable(book.id) { mutableStateOf(false) }
@@ -109,20 +132,18 @@ fun BookDetailSheet(
         }
     }
 
-    KSheet(onClose, stringResource(R.string.s_about_this_book)) {
-        BookDetailContent(
-            book = detail, store = store, size = size, expanded = expanded,
-            wpm = settings.readingWpm,
-            onExpand = { expanded = !expanded },
-            onExport = { export.launch("${detail.title.take(40)}-notes.md") },
-            onToggleFinished = {
-                store.update(detail.id) {
-                    it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED)
-                }
-            },
-            onOpen = onOpen, onEdit = onEdit, onRemove = { confirmRemove = true },
-        )
-    }
+    BookDetailContent(
+        book = detail, store = store, size = size, expanded = expanded,
+        wpm = settings.readingWpm,
+        onExpand = { expanded = !expanded },
+        onExport = { export.launch("${detail.title.take(40)}-notes.md") },
+        onToggleFinished = {
+            store.update(detail.id) {
+                it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED)
+            }
+        },
+        onOpen = onOpen, onEdit = onEdit, onRemove = { confirmRemove = true },
+    )
 
     if (confirmRemove) {
         AlertDialog(
@@ -225,13 +246,18 @@ internal fun BookDetailContent(
             if (book.progress > 0f) stringResource(R.string.continue_reading) else stringResource(R.string.s_start_reading),
             onOpen,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Equal halves, not intrinsics: "Mark as finished" plus "Edit details" wanted more width than the
+            // sheet has, and the second label broke over three lines inside a 60dp box.
             KButton(
                 if (book.status == Status.FINISHED) stringResource(R.string.s_mark_as_reading) else stringResource(R.string.s_mark_as_finished),
-                onToggleFinished,
+                onToggleFinished, modifier = Modifier.weight(1f),
                 style = KButtonStyle.Secondary, small = true, icon = Icons.Default.CheckCircle,
             )
-            KButton(stringResource(R.string.s_edit_details), onEdit, style = KButtonStyle.Secondary, small = true, icon = Icons.Default.Edit)
+            KButton(
+                stringResource(R.string.s_edit_details), onEdit, modifier = Modifier.weight(1f),
+                style = KButtonStyle.Secondary, small = true, icon = Icons.Default.Edit,
+            )
         }
         if (book.marks.isNotEmpty()) {
             KButton(stringResource(R.string.s_export_notes), onExport, style = KButtonStyle.Secondary, icon = Icons.Default.IosShare)

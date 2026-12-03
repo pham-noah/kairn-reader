@@ -1,9 +1,14 @@
 package app.kairn.ui.kit
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,9 +30,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -89,8 +96,20 @@ fun KCover(
     compact: Boolean = false, showBadge: Boolean = true, fallbackPath: String? = null,
     /** The bottom strip, for the shelf. A sheet that prints the percentage underneath does not need it too. */
     showProgress: Boolean = true,
+    /** Held down by the cell around it. The artwork swells under the glass; the strip and the badge do not. */
+    pressed: Boolean = false,
 ) {
     val shape = RoundedCornerShape(topStart = 8.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 8.dp)
+    // A cover is the one surface in the app with real detail behind the glass - a photograph, a typeface, the
+    // publisher's colour - so a press magnifies it, the way a lens laid on a page does. 7%, 160 ms: enough to
+    // feel the artwork move, not enough to read as a zoom.
+    val swell by animateFloatAsState(if (pressed) 1.07f else 1f, tween(if (pressed) 160 else 260), label = "coverSwell")
+    // The meter catches the same press: one pass of light along the filled part, 520 ms. Only while a finger is
+    // down - a shelf of two hundred covers each running its own animation would be a light show, not a material.
+    val sheen = remember { Animatable(0f) }
+    LaunchedEffect(pressed) {
+        if (pressed) { sheen.snapTo(0f); sheen.animateTo(1f, tween(520, easing = LinearEasing)) } else sheen.snapTo(0f)
+    }
     val coverFile = remember(coverPath) { File(coverPath) }
     val fallbackFile = remember(fallbackPath) { fallbackPath?.let { File(it) } }
     val key = book.id
@@ -106,6 +125,8 @@ fun KCover(
     // Memoize the fallback gradient: building a Brush per recomposition, per item, per frame is allocation churn while scrolling.
     val fallbackGrad = remember(key, c1, c2) { Brush.linearGradient(listOf(c1, c2)) }
     Box(modifier.aspectRatio(2f / 3f).clip(shape)) {
+        // Only the artwork moves. The spine, the meter and the badge are printed on the glass, not under it.
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = swell; scaleY = swell }) {
         if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else {
             Box(Modifier.fillMaxSize().background(fallbackGrad))
@@ -121,14 +142,32 @@ fun KCover(
                 )
             }
         }
+        }
         Canvas(Modifier.fillMaxSize()) { drawRect(Color.White.copy(alpha = .12f), Offset.Zero, Size(3.dp.toPx(), size.height)) }   // spine
+        // While the cover is held, the lens edge catches the light the other glass surfaces get.
+        if (pressed) Box(Modifier.matchParentSize().border(2.dp, Color.White.copy(alpha = .26f), shape))
         if (showProgress && book.progress > 0f && book.status != Status.FINISHED && !compact) {
             // A black track was invisible twice over: at 35% it vanished into the artwork, and at 62% it matched
             // the page behind the cover, so a half-read book still showed a mint stub of arbitrary length that
             // looked clipped. The track is light instead - 28% white over whatever the cover is - so the meter
             // reads as one strip with a filled end, on navy, brown, olive or a photographed cover alike.
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = .28f))) {
-                Box(Modifier.fillMaxWidth(book.progress.coerceIn(0f, 1f)).fillMaxHeight().background(A.accent))
+                Box(
+                    Modifier.fillMaxWidth(book.progress.coerceIn(0f, 1f)).fillMaxHeight().background(A.accent)
+                        .drawWithContent {
+                            drawContent()
+                            val v = sheen.value
+                            if (v <= 0f || v >= 1f) return@drawWithContent
+                            val x = size.width * v
+                            val w = 18.dp.toPx()
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, Color.White.copy(alpha = .55f), Color.Transparent),
+                                    startX = x - w, endX = x + w,
+                                ),
+                            )
+                        },
+                )
             }
         }
         if (showBadge && !compact) {

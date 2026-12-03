@@ -523,4 +523,7 @@
     <string name="s_ambient_flood">Tulva</string>
     <string name="s_ambient_hue">Sävy</string>
     <string name="s_ambient_match_hint">Ottaa värinsä lukemasi kirjan kannesta</string>
+    <string name="s_liquid">Nestemäinen</string>
+    <string name="s_glass_flow">Virtaus</string>
+    <string name="s_still">Paikallaan</string>
 </resources>

@@ -523,4 +523,7 @@
     <string name="s_ambient_flood">Flood</string>
     <string name="s_ambient_hue">Hue</string>
     <string name="s_ambient_match_hint">Takes its colour from the cover of the book you are reading</string>
+    <string name="s_liquid">Liquid</string>
+    <string name="s_glass_flow">Flow</string>
+    <string name="s_still">Still</string>
 </resources>

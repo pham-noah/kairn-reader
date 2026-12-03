@@ -8,6 +8,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.center
+import androidx.compose.ui.test.up
+import androidx.compose.ui.test.centerY
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import app.kairn.data.Ambient
+import app.kairn.ui.kit.Tab
+import app.kairn.ui.nav.tabSwipe
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import app.kairn.data.Book
 import app.kairn.data.Store
 import androidx.compose.foundation.layout.Box
@@ -58,6 +75,137 @@ class ScreensUiTest {
         compose.onRoot().assertExists()
         assertTrue(compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().size > 0)
     }
+
+    /**
+     * The custom hue rail is a scrubber, not a tap: the thumb has to follow the finger for as long as the finger
+     * is down. It moved to where the finger landed and then sat there, because the gesture never claimed the
+     * pointer and the screen's vertical scroll took every move after the touch slop.
+     */
+    @Test fun the_custom_hue_rail_follows_the_finger_while_it_is_down() {
+        val st = store()
+        st.saveSettings { it.copy(ambient = Ambient.CUSTOM, washHue = 10) }
+        compose.setContent {
+            KairnTheme { SettingsScreen(st, onWatchedFolders = {}, onBackup = {}, onScan = {}) }
+        }
+        compose.waitForIdle()
+
+        val rail = compose.onNodeWithContentDescription("Hue")
+        rail.performScrollTo()
+        rail.performTouchInput {
+            down(Offset(2f, centerY))
+            moveTo(Offset(width * 0.25f, centerY))
+        }
+        compose.waitForIdle()
+        val quarter = rail.stateDescription()
+        rail.performTouchInput { moveTo(Offset(width * 0.80f, centerY)) }
+        compose.waitForIdle()
+        val nearEnd = rail.stateDescription()
+        rail.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertNotEquals("the thumb sat still while the finger moved", quarter, nearEnd)
+        assertTrue("a scrub to 80% of the rail read $nearEnd", nearEnd.removeSuffix("\u00B0").toInt() > 220)
+    }
+
+    /**
+     * A thumb does not travel in a perfect horizontal line. On a page that scrolls, a scrub that drifts a few dp
+     * downwards used to be claimed by the scroll: the hue stopped following the finger and the page moved instead.
+     * A control that owns a drag consumes it.
+     */
+    @Test fun scrubbing_the_hue_rail_never_scrolls_the_page() {
+        val st = store()
+        st.saveSettings { it.copy(ambient = Ambient.CUSTOM, washHue = 10) }
+        compose.setContent {
+            KairnTheme { SettingsScreen(st, onWatchedFolders = {}, onBackup = {}, onScan = {}) }
+        }
+        compose.waitForIdle()
+
+        val rail = compose.onNodeWithContentDescription("Hue")
+        rail.performScrollTo()
+        val before = rail.getBoundsInRoot().top.value
+        rail.performTouchInput {
+            down(Offset(2f, centerY))
+            moveTo(Offset(width * 0.25f, centerY + 6f))
+            moveTo(Offset(width * 0.50f, centerY + 14f))
+            moveTo(Offset(width * 0.80f, centerY + 22f))
+        }
+        compose.waitForIdle()
+        val nearEnd = rail.stateDescription()
+        rail.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertTrue("a drifting scrub to 80% read $nearEnd", nearEnd.removeSuffix("\u00B0").toInt() > 220)
+        assertTrue(
+            "the page scrolled under the scrub: $before -> ${rail.getBoundsInRoot().top.value}",
+            kotlin.math.abs(before - rail.getBoundsInRoot().top.value) < 1f,
+        )
+    }
+
+    /**
+     * The settings tab is inside the shell's horizontal swipe, and the hue rail is a horizontal drag: without
+     * claiming its own pointer, the rail lost the gesture to the tab swipe, the screen animated away under the
+     * finger and the hue stopped where the swipe began.
+     */
+    @Test fun scrubbing_the_hue_rail_does_not_turn_the_tab() {
+        val st = store()
+        st.saveSettings { it.copy(ambient = Ambient.CUSTOM, washHue = 10) }
+        var tab by mutableStateOf(Tab.Settings)
+        compose.setContent {
+            KairnTheme {
+                Column(Modifier.fillMaxSize().then(Modifier.tabSwipe(tab) { tab = it })) {
+                    SettingsScreen(st, onWatchedFolders = {}, onBackup = {}, onScan = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val rail = compose.onNodeWithContentDescription("Hue")
+        rail.performScrollTo()
+        rail.performTouchInput {
+            down(Offset(2f, centerY))
+            moveTo(Offset(width * 0.4f, centerY))
+            moveTo(Offset(width * 0.85f, centerY))
+        }
+        compose.waitForIdle()
+        val nearEnd = rail.stateDescription()
+        rail.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertEquals("the scrub turned the tab instead of the hue", Tab.Settings, tab)
+        assertTrue("the scrub to 85% read $nearEnd", nearEnd.removeSuffix("\u00B0").toInt() > 240)
+    }
+
+    /**
+     * The intensity slider is answered by the backdrop it is describing. Reading only the saved value meant the
+     * wash sat still until the thumb was let go - the one control whose whole job is "louder or quieter" gave no
+     * answer while it was being moved.
+     */
+    @Test fun the_intensity_slider_moves_the_wash_while_the_thumb_is_down() {
+        val st = store()
+        st.saveSettings { it.copy(ambient = Ambient.MINT, washStrength = 0.5f) }
+        var live = -1f
+        compose.setContent {
+            KairnTheme(washStrength = 0.5f) {
+                live = app.kairn.ui.theme.LocalWashStrength.current
+                SettingsScreen(st, onWatchedFolders = {}, onBackup = {}, onScan = {})
+            }
+        }
+        compose.waitForIdle()
+        assertEquals("the backdrop starts at the stored strength", 0.5f, live, 0.01f)
+
+        val slider = compose.onNodeWithContentDescription("Intensity")
+        slider.performScrollTo()
+        slider.performTouchInput { down(center); moveTo(Offset(width - 2f, centerY)) }
+        compose.waitForIdle()
+        val during = live
+        slider.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertTrue("the wash did not move while the thumb was down (still $during)", during > 1.2f)
+    }
+
+    private fun SemanticsNodeInteraction.stateDescription(): String =
+        fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription).orEmpty()
 
     @Test fun add_books_draws_the_transfer_and_folder_options() {
         val st = store()

@@ -26,7 +26,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import android.animation.ValueAnimator
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +71,8 @@ import app.kairn.data.minutesOfDay
 import app.kairn.data.usesSchedule
 import app.kairn.ui.kit.*
 import app.kairn.ui.theme.A
+import app.kairn.ui.theme.LocalWash
+import app.kairn.ui.theme.LocalWashPreview
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.Glass
 import app.kairn.ui.theme.K
@@ -400,7 +414,35 @@ fun SettingsScreen(
     val last = if (lastDate != null) stringResource(R.string.s_last_backup_on, lastDate) else stringResource(R.string.s_no_backup_yet)
     val folders = s.folders.count { it.enabled }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad.dp).padding(bottom = 24.dp)) {
+    // The settings sheets are lensed like every other sheet: they are drawn in this window so the shader can
+    // bend the panel list behind them. Below Android 13, or in Solid, they stay dialogs.
+    val lensed = s.glass && lensAvailable()
+    val lensFlag = LocalLensSheetOpen.current
+    SideEffect { lensFlag.value = lensed && (statsOpen || licences || defaultsOpen || langOpen) }
+    DisposableEffect(Unit) { onDispose { lensFlag.value = false } }
+    val sheetTitle = when {
+        statsOpen -> stringResource(R.string.s_your_reading)
+        licences -> stringResource(R.string.s_open_source_licences)
+        defaultsOpen -> stringResource(R.string.s_reading_defaults)
+        langOpen -> stringResource(R.string.s_language)
+        else -> null
+    }
+    // A slot is a composable receiver lambda: the type has to be on the declaration.
+    val sheetSlot: (@Composable ColumnScope.() -> Unit)? = if (!lensed) null else when {
+        statsOpen -> ({ StatsContent(stats, finishedCount, s.dailyGoal) { g -> store.saveSettings { it.copy(dailyGoal = g) } } })
+        licences -> ({ LicencesBody() })
+        defaultsOpen -> ({ ReadingDefaults(s.defaults) { prefs -> store.saveSettings { it.copy(defaults = prefs) } } })
+        langOpen -> ({ LanguageBody(currentLang) { langOpen = false } })
+        else -> null
+    }
+    LensedSheetHost(
+        flow = s.glassFlow,
+        title = sheetTitle,
+        onDismiss = { statsOpen = false; licences = false; defaultsOpen = false; langOpen = false },
+        sheet = sheetSlot,
+    ) {
+    Box(Modifier.fillMaxSize().then(if (lensed) Modifier.ambientWash(1f) else Modifier)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad.dp).padding(bottom = 24.dp + LocalBarInset.current)) {
         Text(stringResource(R.string.tab_settings), style = KType.h1, modifier = Modifier.padding(top = 16.dp))
         KGroup(stringResource(R.string.s_group_appearance)) {
             KCard(padding = 16) {
@@ -413,6 +455,47 @@ fun SettingsScreen(
                     }
                     KOptionTile(stringResource(R.string.s_surface_solid), !s.glass, { store.saveSettings { it.copy(glass = false) } }, Modifier.weight(1f), height = 66) {
                         SurfacePreview(glassStyle = false)
+                    }
+                }
+                // How the glass behaves, not what it looks like. A slider, not two tiles: the difference between
+                // Still and Liquid is HOW MUCH the pane lags and ripples, and a pair of tiles can only say "one
+                // or the other" - the interesting part was in the middle all along. Below Android 13 there is no
+                // AGSL, so there is nothing to slide and the control is not drawn at all.
+                if (s.glass && lensAvailable()) {
+                    var flowDraft by remember(s.glassFlow) { mutableFloatStateOf(s.glassFlow) }
+                    // The preview is the control's own display: it runs at whatever the slider says, so the
+                    // difference is watched rather than explained.
+                    Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(78.dp).clip(RoundedCornerShape(13.dp))) {
+                        LensPreview(flowDraft)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.s_glass_flow), style = SectionTitle)
+                        Text(
+                            when {
+                                flowDraft < 0.02f -> stringResource(R.string.s_still)
+                                flowDraft > 0.98f -> stringResource(R.string.s_liquid)
+                                else -> "${(flowDraft * 100).roundToInt()}%"
+                            },
+                            style = KType.small, color = K.mut,
+                        )
+                    }
+                    KSlider(
+                        flowDraft, { flowDraft = it }, 0f..1f,
+                        onFinished = { store.saveSettings { it.copy(glassFlow = flowDraft) } },
+                        description = stringResource(R.string.s_glass_flow),
+                        stateText = "${(flowDraft * 100).roundToInt()}%",
+                        // The rail is the material: a flat tint at the still end, rising to the tint the pane
+                        // actually wears. Cheap, and it reads as the control travelling through glass.
+                        brush = Brush.horizontalGradient(
+                            listOf(Glass.sheetSolid, A.accent.copy(alpha = 0.85f)),
+                        ),
+                        step = 0.05f,
+                    )
+                    // The ends named in small type: a bar has no vocabulary of its own, and these are the two
+                    // words the tiles used to carry.
+                    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.s_still), style = KType.small, color = K.dim)
+                        Text(stringResource(R.string.s_liquid), style = KType.small, color = K.dim)
                     }
                 }
                 // The accent is the colour of the things you press; the wash below only tints the background. Two
@@ -438,6 +521,11 @@ fun SettingsScreen(
                 Text(stringResource(R.string.s_ambient_colour), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                 var washDraft by remember(s.washStrength) { mutableFloatStateOf(s.washStrength) }
                 var hueDraft by remember(s.washHue) { mutableIntStateOf(s.washHue) }
+                // Both rails answer the backdrop while the finger is still down: the stored value only moves on
+                // release, so without this the wash sat still under the thumb that was changing it.
+                val preview = LocalWashPreview.current
+                DisposableEffect(Unit) { onDispose { preview.clear() } }
+                val lead = LocalWash.current.blooms.firstOrNull()?.second
 
                 // Five to a row at normal type, fewer as the type grows: a cell is as wide as its widest label, and
                 // "Sunset" at 2x is wider than the card divided by five. The splits divide evenly (5+5, 4+4+2,
@@ -471,8 +559,11 @@ fun SettingsScreen(
                     // rail is the spectrum and the ring on the Custom dot already says what it is, so "Hue" stays as
                     // the screen reader's word for it and comes off the page.
                     KHueStrip(
-                        hueDraft, { hueDraft = it }, modifier = Modifier.padding(top = 12.dp),
-                        onFinished = { store.saveSettings { it.copy(washHue = hueDraft) } },
+                        hueDraft, { hueDraft = it; preview.hue = it }, modifier = Modifier.padding(top = 12.dp),
+                        onFinished = {
+                            preview.hue = null
+                            store.saveSettings { it.copy(washHue = hueDraft) }
+                        },
                         description = stringResource(R.string.s_ambient_hue),
                     )
                 }
@@ -487,8 +578,18 @@ fun SettingsScreen(
                         Text("${(washDraft * 100).roundToInt()}%", style = KType.small, color = K.mut)
                     }
                     KSlider(
-                        washDraft, { washDraft = it }, 0.35f..1.6f,
-                        onFinished = { store.saveSettings { it.copy(washStrength = washDraft) } },
+                        washDraft, { washDraft = it; preview.strength = it }, 0.35f..1.6f,
+                        onFinished = {
+                            preview.strength = null
+                            store.saveSettings { it.copy(washStrength = washDraft) }
+                        },
+                        description = stringResource(R.string.s_ambient_intensity),
+                        stateText = "${(washDraft * 100).roundToInt()}%",
+                        // The rail is the wash: nothing, then the colour the reader is actually looking at.
+                        brush = Brush.horizontalGradient(
+                            listOf((lead ?: A.accent).copy(alpha = 0.10f), (lead ?: A.accent).copy(alpha = 1f)),
+                        ),
+                        step = 0.05f,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(stringResource(R.string.s_ambient_whisper), style = KType.small, color = K.dim)
@@ -543,7 +644,7 @@ fun SettingsScreen(
                         )
                     }
                     KSlider(
-                        speedDraft, { speedDraft = it }, 120f..400f,
+                        speedDraft, { speedDraft = it }, 120f..400f, step = 10f,
                         description = stringResource(R.string.s_reading_speed),
                         stateText = stringResource(R.string.s_wpm_value, speedDraft.roundToInt()),
                         // Written when the thumb is let go: dragging a store write through every frame is work
@@ -675,28 +776,41 @@ fun SettingsScreen(
         Text(stringResource(R.string.s_footer_tagline), style = KType.small.copy(color = K.dim, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = 6.dp, end = 6.dp))
     }
 
+    // Below Android 13, or in Solid, these are the dialogs they have always been.
+    if (!lensed) {
     if (statsOpen) StatsSheet(stats, finishedCount, s.dailyGoal, { g -> store.saveSettings { it.copy(dailyGoal = g) } }) { statsOpen = false }
-    if (licences) KSheet({ licences = false }, stringResource(R.string.s_open_source_licences)) {
-        KCard {
-            KRow(stringResource(R.string.s_readium_kotlin_toolkit), subtitle = stringResource(R.string.s_bsd_3_clause_renders_your_books))
-            KRow(stringResource(R.string.s_manrope_and_literata), subtitle = stringResource(R.string.s_sil_open_font_license_bundled_with_the_a), divider = true)
-            KRow(stringResource(R.string.s_libron), subtitle = stringResource(R.string.s_libron_licence))
-        }
-    }
+    if (licences) KSheet({ licences = false }, stringResource(R.string.s_open_source_licences)) { LicencesBody() }
     if (defaultsOpen) KSheet({ defaultsOpen = false }, stringResource(R.string.s_reading_defaults)) {
         ReadingDefaults(s.defaults) { prefs -> store.saveSettings { it.copy(defaults = prefs) } }
     }
-    if (langOpen) KSheet({ langOpen = false }, stringResource(R.string.s_language)) {
-        KCard {
-            languageTags.forEachIndexed { i, tag ->
-                KRow(languageLabel(tag), divider = i > 0, onClick = {
-                    // AppCompat recreates the activities itself; the framework takes over on API 33+.
-                    AppCompatDelegate.setApplicationLocales(
-                        if (tag == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)
-                    )
-                    langOpen = false
-                }) { if (tag == currentLang) Text("\u2713", style = KType.title.copy(color = A.accent)) }
-            }
+    if (langOpen) KSheet({ langOpen = false }, stringResource(R.string.s_language)) { LanguageBody(currentLang) { langOpen = false } }
+    }
+    }
+    }
+}
+
+/** Third-party licences, with the reader's actual obligations spelled out. */
+@Composable
+private fun LicencesBody() {
+    KCard {
+        KRow(stringResource(R.string.s_readium_kotlin_toolkit), subtitle = stringResource(R.string.s_bsd_3_clause_renders_your_books))
+        KRow(stringResource(R.string.s_manrope_and_literata), subtitle = stringResource(R.string.s_sil_open_font_license_bundled_with_the_a), divider = true)
+        KRow(stringResource(R.string.s_libron), subtitle = stringResource(R.string.s_libron_licence))
+    }
+}
+
+/** The app's language, in each language's own name. A tick marks the one in force. */
+@Composable
+private fun LanguageBody(currentLang: String?, onPick: () -> Unit) {
+    KCard {
+        languageTags.forEachIndexed { i, tag ->
+            KRow(languageLabel(tag), divider = i > 0, onClick = {
+                // AppCompat recreates the activities itself; the framework takes over on API 33+.
+                AppCompatDelegate.setApplicationLocales(
+                    if (tag == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)
+                )
+                onPick()
+            }) { if (tag == currentLang) Text("\u2713", style = KType.title.copy(color = A.accent)) }
         }
     }
 }
@@ -732,16 +846,16 @@ internal fun ReadingDefaults(defaults: ReaderPrefs, onChange: (ReaderPrefs) -> U
             }
         }
         KControl(stringResource(R.string.s_text_size), stringResource(R.string.value_percent, (defaults.fontScale * 100).toInt())) {
-            KSlider(defaults.fontScale.toFloat(), { v -> onChange(defaults.copy(fontScale = v.toDouble())) }, 0.7f..2.5f)
+            KSlider(defaults.fontScale.toFloat(), { v -> onChange(defaults.copy(fontScale = v.toDouble())) }, 0.7f..2.5f, step = 0.05f)
         }
         KControl(stringResource(R.string.s_line_spacing), stringResource(R.string.s_2f).format(defaults.lineHeight)) {
-            KSlider(defaults.lineHeight.toFloat(), { v -> onChange(defaults.copy(lineHeight = v.toDouble())) }, 1.0f..2.2f)
+            KSlider(defaults.lineHeight.toFloat(), { v -> onChange(defaults.copy(lineHeight = v.toDouble())) }, 1.0f..2.2f, step = 0.05f)
         }
         KControl(stringResource(R.string.s_paragraph_spacing), stringResource(R.string.s_1f).format(defaults.paragraphSpacing)) {
-            KSlider(defaults.paragraphSpacing.toFloat(), { v -> onChange(defaults.copy(paragraphSpacing = v.toDouble())) }, 0f..2f)
+            KSlider(defaults.paragraphSpacing.toFloat(), { v -> onChange(defaults.copy(paragraphSpacing = v.toDouble())) }, 0f..2f, step = 0.1f)
         }
         KControl(stringResource(R.string.s_margins), stringResource(R.string.s_1f).format(defaults.margins)) {
-            KSlider(defaults.margins.toFloat(), { v -> onChange(defaults.copy(margins = v.toDouble())) }, 0.5f..2.5f)
+            KSlider(defaults.margins.toFloat(), { v -> onChange(defaults.copy(margins = v.toDouble())) }, 0.5f..2.5f, step = 0.1f)
         }
         KCard {
             KRow(stringResource(R.string.s_justify_text)) { KSwitch(defaults.justify, { onChange(defaults.copy(justify = it)) }) }
@@ -758,6 +872,89 @@ internal fun ReadingDefaults(defaults: ReaderPrefs, onChange: (ReaderPrefs) -> U
 @Composable
 private fun SurfacePreview(glassStyle: Boolean) = CompositionLocalProvider(LocalWashStrength provides 1f) {
     SurfacePreviewBody(glassStyle)
+}
+
+/**
+ * The two motions DRAWN: the same shelf lines behind the same glass, one of them bent where it meets the edge.
+ *
+ * A word cannot carry this - "Liquid" beside "Still" is two words, and the difference is that the lines inside
+ * the pane lean as they go under it.
+ */
+@Composable
+private fun LensPreview(flow: Float) = Box(Modifier.fillMaxSize().background(Color(0xFF14181C))) {
+    // The difference between these two IS movement, so a still drawing of two bent lines cannot carry it: the
+    // preview breathes at whatever the slider says, and its pane edge bows as the flow rises. It is the one
+    // looping animation in the app, it exists to teach a single control, and it stops dead when the system says
+    // animations are off - in which case it holds a frame mid-bend instead of pretending the flow is there.
+    val amount = flow.coerceIn(0f, 1f)
+    val running = amount > 0.02f && ValueAnimator.areAnimatorsEnabled()
+    val clock = rememberInfiniteTransition(label = "lensPreview")
+    val t by clock.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "lensPhase")
+    val phase = if (running) t else 0.32f
+
+    Canvas(Modifier.fillMaxSize()) {
+        val h = size.height
+        val w = size.width
+        val paneTop = h * 0.46f
+        val ink = Color(0xFF7EE0C3)
+
+        // Four shelf lines, because a lens is only visible where there is detail to bend.
+        for (i in 0 until 4) {
+            val y = h * (0.13f + i * 0.20f)
+            // Every line is bent hardest at the pane's edge - that is where a lens is thickest.
+            val near = 1f - (kotlin.math.abs(y - paneTop) / h).coerceAtMost(1f)
+            val path = Path()
+            path.moveTo(0f, y)
+            // Still refraction is always there - the bend is the glass, not the flow. What the slider moves is
+            // how far that bend travels: a fixed lean at 0, a wave running along the line at 1.
+            val lift = h * 0.06f * near
+            if (amount > 0.02f) {
+                val amp = h * (0.018f + 0.055f * near) * amount
+                var x = 0f
+                val step = w / 30f
+                while (x <= w) {
+                    val yy = y + lift * kotlin.math.sin(x / w * 3.1416f) +
+                        amp * kotlin.math.sin((x / w * 2.2f - phase * 2f) * 6.2832f + i * 1.7f)
+                    path.lineTo(x, yy)
+                    x += step
+                }
+            } else {
+                // Bend without flow: the line leans into the pane and stays exactly there.
+                path.cubicTo(w * 0.32f, y - lift, w * 0.66f, y + lift * 0.6f, w, y)
+            }
+            drawPath(
+                path, ink.copy(alpha = if (y > paneTop) 0.40f else 0.62f),
+                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+
+        // The pane. Its top edge is the static half of the difference: it bows with the flow, and stands ruled
+        // when there is none.
+        val bow = 7.dp.toPx() * amount
+        val pane = Path()
+        pane.moveTo(0f, paneTop + bow * 0.3f)
+        if (bow > 0.3f) pane.quadraticBezierTo(w * 0.5f, paneTop - bow, w, paneTop + bow * 0.3f)
+        else pane.lineTo(w, paneTop)
+        pane.lineTo(w, h)
+        pane.lineTo(0f, h)
+        pane.close()
+        drawPath(pane, Color(0x8F1B2024))
+
+        // Light on that edge: a travelling glint once the glass flows, a fixed hairline when it does not.
+        if (running) {
+            val cx = (phase * 1.6f - 0.3f) * w
+            drawLine(
+                Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color(0xCCFFFFFF), Color.Transparent),
+                    startX = cx - w * 0.22f, endX = cx + w * 0.22f,
+                ),
+                Offset(0f, paneTop + 1.dp.toPx()), Offset(w, paneTop + 1.dp.toPx()),
+                strokeWidth = 1.6.dp.toPx(),
+            )
+        } else {
+            drawLine(Color(0x2EFFFFFF), Offset(0f, paneTop), Offset(w, paneTop), strokeWidth = 1.dp.toPx())
+        }
+    }
 }
 
 /** The two surface styles DRAWN, at a fixed wash strength: this tile compares Glass with Solid, not strength with

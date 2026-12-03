@@ -2,6 +2,7 @@ package app.kairn.ui
 
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
@@ -85,73 +86,125 @@ internal class ReaderTts(
     /** Bind the engine while the reader is already open, so the first tap does not pay for it. */
     fun warm() = ensureEngine()
 
+    // TextToSpeech's constructor binds to the engine and blocks its caller: 2855 ms on this emulator's
+    // GoogleTTS. Built on the main thread, the first tap of Read aloud held input dispatch past its 5 s limit
+    // and ANR'd the reader ("Input dispatching timed out ... ReaderActivity"). The engine is built on its own
+    // looper-bearing thread instead, and every callback hops back to [main] before it touches a field, so all
+    // of this class's state still belongs to one thread and nothing below had to change.
+    private var ttsThread: HandlerThread? = null
+    private var ttsHandler: Handler? = null
+    private var creating = false
+    private var pendingInit: Int? = null
+    private var generation = 0        // bumps whenever a running split of the chapter is no longer wanted
+
+    /** Built once, reused while the reader is open, and quit with the engine so a closed reader leaks nothing. */
+    private fun ensureTtsHandler(): Handler {
+        ttsHandler?.let { h -> if (ttsThread?.isAlive == true) return h }
+        val t = HandlerThread("kairn-tts").apply { start() }
+        ttsThread = t
+        return Handler(t.looper).also { ttsHandler = it }
+    }
+
     private fun ensureEngine() {
-        if (engine != null) return
+        if (engine != null || creating) return
+        creating = true
         initAt = SystemClock.elapsedRealtime()
-        engine = TextToSpeech(app) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            initMs = SystemClock.elapsedRealtime() - initAt
-            Log.i("KairnPerf", "tts init ${initMs}ms ok=$ready")
-            if (!ready) { waitingText = null; main.post(onFailed); return@TextToSpeech }
-            chooseVoice()
-            if (previewText != null) playPreview()
-            waitingText?.let { text ->
-                val from = waitingFrom; val r = waitingRate; val p = waitingPlan
-                waitingText = null
-                speak(text, r, from, p)
+        ensureTtsHandler().post {
+            val built = runCatching {
+                TextToSpeech(app) { status -> main.post { onInit(status) } }
+            }.getOrNull()
+            main.post {
+                creating = false
+                if (built == null) { waitingText = null; onFailed(); return@post }
+                engine = built
+                built.setOnUtteranceProgressListener(progress)
+                // The status can arrive before this hop: keep it until there is an engine to hand it to.
+                pendingInit?.let { status -> pendingInit = null; onInit(status) }
             }
         }
-        engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                val i = utteranceId?.substringBefore('/')?.toIntOrNull() ?: return
-                index = i
-                offset = if (i == firstIndex) firstOffset else 0
-                // The number that decides whether a cast sounds broken: the silence between two utterances,
-                // which is where a voice change lands. Measured on the device with KairnPerf: tts gap.
-                if (lastDoneAt > 0) Log.i("KairnPerf", "tts gap ${SystemClock.elapsedRealtime() - lastDoneAt}ms before $i")
-                if (started) return
-                started = true
-                Log.i("KairnPerf", "tts first audio ${SystemClock.elapsedRealtime() - speakAt}ms (init took ${initMs}ms)")
-                main.post(onStarted)
-            }
+    }
 
-            // Word-level position: a pause resumes here, and the page and the highlight follow it.
-            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                val i = utteranceId?.substringBefore('/')?.toIntOrNull() ?: return
-                val piece = pieces.getOrNull(i) ?: return
-                offset = (if (i == firstIndex) firstOffset else 0) + start
-                val at = base + piece.start + offset
-                main.post { onWord(at) }
-            }
+    /** Called on [main] only. A failed bind is reported once and retried on the next tap. */
+    private fun onInit(status: Int) {
+        if (engine == null) { pendingInit = status; return }
+        ready = status == TextToSpeech.SUCCESS
+        initMs = SystemClock.elapsedRealtime() - initAt
+        Log.i("KairnPerf", "tts init ${initMs}ms ok=$ready")
+        if (!ready) { waitingText = null; onFailed(); return }
+        chooseVoice()
+        if (previewText != null) playPreview()
+        waitingText?.let { text ->
+            val from = waitingFrom; val r = waitingRate; val p = waitingPlan
+            waitingText = null
+            speak(text, r, from, p)
+        }
+    }
 
-            override fun onDone(utteranceId: String?) {
-                lastDoneAt = SystemClock.elapsedRealtime()
-                // A sample is not the chapter: give the chapter back from the word it stopped on, and never
-                // report it as "the chapter ended" - that would turn the page for a voice preview.
-                if (utteranceId == PREVIEW_ID) {
-                    val back = previewResume
-                    previewResume = null
-                    appliedSlot = -1
-                    if (back != null) {
-                        playing = true
-                        paused = false
-                        queueFrom(back.first, back.second)
-                    }
-                    return
-                }
-                if (utteranceId?.substringBefore('/') == (pieces.size - 1).toString()) {
-                    playing = false
-                    main.post(onEnded)
-                }
-            }
+    /** Engine callbacks land on the engine thread; each one hands its body to [main] and returns. */
+    private val progress = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) { main.post { heard(utteranceId) } }
 
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                if (quiet || utteranceId == PREVIEW_ID) return
-                playing = false
-                main.post(onFailed)
+        // Word-level position: a pause resumes here, and the page and the highlight follow it.
+        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+            main.post { heardRange(utteranceId, start) }
+        }
+
+        override fun onDone(utteranceId: String?) { main.post { heardDone(utteranceId) } }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) { main.post { heardError(utteranceId) } }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?, errorCode: Int) { main.post { heardError(utteranceId) } }
+    }
+
+    private fun heard(utteranceId: String?) {
+        val i = utteranceId?.substringBefore('/')?.toIntOrNull() ?: return
+        index = i
+        offset = if (i == firstIndex) firstOffset else 0
+        // The number that decides whether a cast sounds broken: the silence between two utterances,
+        // which is where a voice change lands. Measured on the device with KairnPerf: tts gap.
+        if (lastDoneAt > 0) Log.i("KairnPerf", "tts gap ${SystemClock.elapsedRealtime() - lastDoneAt}ms before $i")
+        if (started) return
+        started = true
+        Log.i("KairnPerf", "tts first audio ${SystemClock.elapsedRealtime() - speakAt}ms (init took ${initMs}ms)")
+        onStarted()
+    }
+
+    private fun heardRange(utteranceId: String?, start: Int) {
+        val id = utteranceId ?: return
+        val i = id.substringBefore('/').toIntOrNull() ?: return
+        val piece = pieces.getOrNull(i) ?: return
+        offset = (if (i == firstIndex) firstOffset else 0) + start
+        val at = base + piece.start + offset
+        onWord(at)
+    }
+
+    private fun heardDone(utteranceId: String?) {
+        lastDoneAt = SystemClock.elapsedRealtime()
+        // A sample is not the chapter: give the chapter back from the word it stopped on, and never
+        // report it as "the chapter ended" - that would turn the page for a voice preview.
+        if (utteranceId == PREVIEW_ID) {
+            val back = previewResume
+            previewResume = null
+            appliedSlot = -1
+            if (back != null) {
+                playing = true
+                paused = false
+                queueFrom(back.first, back.second)
             }
-        })
+            return
+        }
+        if (utteranceId?.substringBefore('/') == (pieces.size - 1).toString()) {
+            playing = false
+            onEnded()
+        }
+    }
+
+    private fun heardError(utteranceId: String?) {
+        if (quiet || utteranceId == PREVIEW_ID) return
+        playing = false
+        onFailed()
     }
 
     /**
@@ -196,10 +249,23 @@ internal class ReaderTts(
         appliedSlot = -1
         lastDoneAt = 0
         if (!ready) { waitingText = text; waitingFrom = base; waitingRate = rate; waitingPlan = plan; return }
-        pieces = ReaderLogic.ttsPieces(text, plan.spans)
-        if (pieces.isEmpty()) { main.post(onFailed); return }
-        playing = true
-        queueFrom(0, 0)
+        // Splitting the chapter into utterances is a pass over every character in it: on the stress-test book
+        // (2.8M chars) that alone held the main thread for seconds right after the tap. It runs on the engine
+        // thread, and [generation] drops the result if a stop, a preview or a newer speak() came first.
+        val gen = ++generation
+        val spans = plan.spans
+        ensureTtsHandler().post {
+            val at = SystemClock.elapsedRealtime()
+            val split = ReaderLogic.ttsPieces(text, spans)
+            Log.i("KairnPerf", "tts pieces ${split.size} in ${SystemClock.elapsedRealtime() - at}ms")
+            main.post {
+                if (gen != generation) return@post
+                pieces = split
+                if (pieces.isEmpty()) { onFailed(); return@post }
+                playing = true
+                queueFrom(0, 0)
+            }
+        }
     }
 
     /** Applies immediately: mid-chapter it re-queues from the word being spoken at the new rate. */
@@ -228,6 +294,7 @@ internal class ReaderTts(
     }
 
     fun stop() {
+        generation++                      // a split still running is no longer wanted
         playing = false
         paused = false
         waitingText = null
@@ -246,6 +313,7 @@ internal class ReaderTts(
      */
     fun preview(slot: Int, text: String) {
         ensureEngine()
+        generation++                      // the sample is what should be heard next, not a chapter still splitting
         previewSlot = slot
         previewText = text
         if (ready) playPreview()          // a cold bind plays it from the init callback instead of dropping the tap
@@ -271,11 +339,18 @@ internal class ReaderTts(
     }
 
     fun shutdown() {
+        generation++
         silentStop()
         runCatching { engine?.shutdown() }
         engine = null
         ready = false
+        creating = false
         waitingText = null
+        pendingInit = null
+        // The engine's callbacks arrive on this looper; with the engine gone there is nothing left to deliver.
+        ttsThread?.quitSafely()
+        ttsThread = null
+        ttsHandler = null
     }
 
     private fun silentStop() {

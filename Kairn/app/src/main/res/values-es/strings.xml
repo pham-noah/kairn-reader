@@ -481,4 +481,7 @@
     <string name="s_ambient_flood">Inundar</string>
     <string name="s_ambient_hue">Tono</string>
     <string name="s_ambient_match_hint">Toma su color de la portada del libro que estás leyendo</string>
+    <string name="s_liquid">Líquido</string>
+    <string name="s_glass_flow">Fluidez</string>
+    <string name="s_still">Fijo</string>
 </resources>

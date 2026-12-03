@@ -262,6 +262,13 @@ data class AppSettings(
     val accent: Accent = Accent.MINT,       // the colour of every control you press
     val washStrength: Float = 1f,           // 0.35..1.6: how much of the ambient recipe reaches the backdrop
     val washHue: Int = 168,                 // 0..359, the hue CUSTOM spends; the default is Mint's own corner
+    /**
+     * How much the lens flows, 0..1. At 0 it is plain refraction - the glass still bends the backdrop, it just
+     * does not move; at 1 the pane lags and ripples as the sheet travels. Continuous because the difference
+     * between the two ends is a feel rather than a switch, and the shader already takes one number: every flow
+     * term in it is multiplied by this. Needs Android 13; below that no lens is drawn at all.
+     */
+    val glassFlow: Float = 1f,
 ) {
     fun toJson() = JSONObject().put("theme", theme.name).put("glass", glass).put("ambient", ambient.name).put("autoSwitch", autoSwitch)
         .put("onboarded", onboarded).put("shelves", JSONArray(shelves)).put("extraTags", JSONArray(extraTags))
@@ -278,6 +285,7 @@ data class AppSettings(
         .put("haptics", haptics)
         .put("hideBars", hideBars).put("accent", accent.name)
         .put("washStrength", washStrength.toDouble()).put("washHue", washHue)
+        .put("glassFlow", glassFlow.toDouble())
         .put("grid", grid).put("sort", sort).put("sortFlipped", sortFlipped)
         .put("autoMode", autoMode).put("nightFrom", nightFrom).put("nightTo", nightTo)
         .put("dailyGoal", dailyGoal)
@@ -342,6 +350,12 @@ data class AppSettings(
                 washStrength = o.optDouble("washStrength", d.washStrength.toDouble())
                     .takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.35f, 1.6f) ?: d.washStrength,
                 washHue = ((o.optInt("washHue", d.washHue) % 360) + 360) % 360,
+                // A file written before the slider carries only the old switch: all the way on, or all the way
+                // off. Read once here so nobody's choice is lost to a renamed key.
+                glassFlow = o.optDouble(
+                    "glassFlow",
+                    if (o.optBoolean("liquidGlass", true)) 1.0 else 0.0,
+                ).toFloat().coerceIn(0f, 1f),
             hideBars = o.optBoolean("hideBars", d.hideBars),
                 // mapNotNull + optString: an entry with no usable uri is skipped, not a reason to discard
                 // every other setting.

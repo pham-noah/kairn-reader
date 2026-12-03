@@ -66,6 +66,8 @@ fun KButton(
     val haptics = rememberHaptics()
     Row(
         surface.alpha(if (enabled) 1f else .45f).pressFeedback(interaction)
+            // The primary is the accent itself; a full sweep would bleach it. Half strength still says "I felt that".
+            .pressLight(interaction, shape, if (style == KButtonStyle.Primary) 0.6f else 1f)
             .clickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -105,7 +107,8 @@ fun KIconButton(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
                     role = Role.Button, onClick = { haptics.tick(); onClick() },
-                ),
+                )
+                .pressLight(interaction, CircleShape, 0.9f),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp)) }
     }

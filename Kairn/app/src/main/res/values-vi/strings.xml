@@ -510,4 +510,7 @@
     <string name="s_ambient_flood">Đậm đặc</string>
     <string name="s_ambient_hue">Sắc màu</string>
     <string name="s_ambient_match_hint">Lấy màu từ bìa cuốn sách bạn đang đọc</string>
+    <string name="s_liquid">Lỏng</string>
+    <string name="s_glass_flow">Độ chảy</string>
+    <string name="s_still">Tĩnh</string>
 </resources>

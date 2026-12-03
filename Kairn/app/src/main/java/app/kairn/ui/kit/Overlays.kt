@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,27 +29,80 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
+import app.kairn.ui.theme.Glass
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
 import app.kairn.ui.theme.glass
+import app.kairn.ui.theme.glassSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Glass sheet. The glass is the sheet's own surface: never nest a rounded glass surface inside the
- *  ModalBottomSheet, which already clips it. */
+/**
+ * The dim behind a sheet, in one place. Two paths draw sheets - the AGSL lens on 13+, Material's
+ * [ModalBottomSheet] everywhere else - and a reader should never be able to tell which one their phone picked
+ * by how dark the page went behind it.
+ */
+internal const val SHEET_SCRIM_LENS = 0.20f      // glass that shows the page: the backdrop is the point
+internal const val SHEET_SCRIM_SOLID = 0.34f     // glass with no blur: nothing to see through, so dim more
+internal const val SHEET_SCRIM_PLAIN = 0.55f     // Solid theme
+
+/**
+ * The handle on a sheet. It used to be drawn twice - a flat white bar on the frost path, a gradient pill on the
+ * lens path - so the same sheet wore two different handles depending on the phone. Light falls from above onto
+ * the top edge and the lower half falls away, which is the only way a 4dp bar reads as a piece of glass.
+ */
+@Composable
+internal fun SheetGrabber(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(4.dp)
+    val paint = if (glass) {
+        Modifier.background(Brush.verticalGradient(listOf(Color(0xA8FFFFFF), Color(0x3DFFFFFF))), shape)
+    } else {
+        Modifier.background(K.grab, shape)
+    }
+    Box(modifier.size(40.dp, 4.dp).clip(shape).then(paint))
+}
+
+/**
+ * Glass sheet. The glass is the sheet's own surface: never nest a rounded glass surface inside the
+ * ModalBottomSheet, which already clips it.
+ *
+ * With Glass chosen and a Haze source above it, the sheet is frosted: the shelf behind it is really blurred and
+ * tinted, the way a pane over a bookshelf behaves. The panel is transparent so the blur reaches the sheet's whole
+ * area - which is also why the grabber moves inside it, since a grabber drawn by Material would sit on nothing.
+ * Solid keeps an opaque sheet, and so does the reader, whose WebView cannot be captured.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KSheet(onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val haze = LocalHaze.current
+    val frost = haze != null && glass && hazeFrostAvailable()
+    val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (glass) Color(0xF21B2024) else K.surf,
-        scrimColor = Color.Black.copy(alpha = if (glass) .34f else .55f),
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 14.dp).size(40.dp, 4.dp).background(if (glass) Color(0x52FFFFFF) else K.grab, RoundedCornerShape(4.dp))) },
+        containerColor = when {
+            frost -> Color.Transparent
+            glass -> Glass.sheetSolid
+            else -> K.surf
+        },
+        // Frost is the backdrop: dimming it as hard as an opaque sheet would hide the very thing being shown.
+        scrimColor = Color.Black.copy(
+            alpha = when { frost -> SHEET_SCRIM_LENS; glass -> SHEET_SCRIM_SOLID; else -> SHEET_SCRIM_PLAIN },
+        ),
+        shape = shape,
+        dragHandle = {
+            if (!frost) SheetGrabber(Modifier.padding(top = 10.dp, bottom = 14.dp))
+        },
     ) {
-        Column(Modifier.padding(horizontal = Dim.screenPad.dp).padding(bottom = 22.dp).navigationBarsPadding().imePadding()) {
+        Column(
+            Modifier
+                .then(if (frost) Modifier.frosted(haze!!, shape, Glass.sheetFrost) else Modifier)
+                .padding(horizontal = Dim.screenPad.dp).padding(bottom = 22.dp).navigationBarsPadding().imePadding(),
+        ) {
+            if (frost) Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+                SheetGrabber()
+            }
             if (title != null) Text(title, style = KType.h2, modifier = Modifier.padding(bottom = 12.dp))
             content()
         }
@@ -107,8 +162,16 @@ class ToastState {
         val slop = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
         LaunchedEffect(stamp) { drag.snapTo(0f); if (message != null) { delay(lifeMs); dismiss() } }
         AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+            // In Glass the pill is a piece of glass like everything else: the same rim, the same cast from the wash.
+            // It keeps a near-opaque fill on purpose - a message that is hard to read over a book cover is not a
+            // message - so the glass is in the edge and the tint, not in the transparency.
+            val shape = RoundedCornerShape(16.dp)
             Row(
-                Modifier.padding(horizontal = 20.dp).shadow(10.dp, RoundedCornerShape(16.dp)).background(K.toastBg, RoundedCornerShape(16.dp))
+                Modifier.padding(horizontal = 20.dp).shadow(10.dp, shape)
+                    .then(
+                        if (glass) Modifier.glassSurface(shape, fill = K.toastBg.copy(alpha = 0.92f), hairline = Color(0x2EFFFFFF))
+                        else Modifier.background(K.toastBg, shape)
+                    )
                     // The swipe follows the finger and, past 80dp, takes the pill with it. It consumes the
                     // drag: the reader pages a chapter on any horizontal flick, and a swipe meant for the
                     // pill must not turn the page under it.

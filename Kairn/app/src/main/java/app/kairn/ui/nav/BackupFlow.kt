@@ -110,21 +110,34 @@ internal class BackupFlow(
     @Composable
     fun RestoreConfirmation() {
         val uri = restoreUri ?: return
-        RestoreSheet(DocumentFile.fromSingleUri(ctx, uri)?.name ?: "backup.zip", { restoreUri = null }) { replace ->
-            restoreUri = null
-            scope.launch {
-                backup.restore(uri, replace).fold(
-                    {
-                        toast.show(ctx.getString(if (replace) R.string.toast_restored else R.string.toast_merged))
-                        // The records are back but their files may not be (a backup without book files):
-                        // scan straight away so the reader is not left with missing books.
-                        scope.launch { library.scan(force = true) }
-                    },
-                    // The message matters: "nothing was changed" and "restored part-way" are different
-                    // outcomes that need different wording.
-                    { e -> toast.show(e.message ?: ctx.getString(R.string.toast_restore_failed)) },
-                )
-            }
+        RestoreSheet(restoreName(), { cancelRestore() }) { replace -> applyRestore(uri, replace) }
+    }
+
+    /**
+     * The file waiting to be restored, for a host that draws the sheet itself. Both of these are plain reads of
+     * the same state `RestoreConfirmation` uses, so a lensed sheet and the dialog agree on which file is pending.
+     */
+    val pendingRestore: Uri? get() = restoreUri
+
+    /** The file name the sheet shows, or a stand-in when the provider will not say. */
+    fun restoreName(): String = restoreUri?.let { DocumentFile.fromSingleUri(ctx, it)?.name } ?: "backup.zip"
+
+    fun cancelRestore() { restoreUri = null }
+
+    fun applyRestore(uri: Uri, replace: Boolean) {
+        restoreUri = null
+        scope.launch {
+            backup.restore(uri, replace).fold(
+                {
+                    toast.show(ctx.getString(if (replace) R.string.toast_restored else R.string.toast_merged))
+                    // The records are back but their files may not be (a backup without book files):
+                    // scan straight away so the reader is not left with missing books.
+                    scope.launch { library.scan(force = true) }
+                },
+                // The message matters: "nothing was changed" and "restored part-way" are different
+                // outcomes that need different wording.
+                { e -> toast.show(e.message ?: ctx.getString(R.string.toast_restore_failed)) },
+            )
         }
     }
 }

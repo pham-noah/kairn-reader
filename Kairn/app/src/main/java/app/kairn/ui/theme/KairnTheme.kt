@@ -26,10 +26,14 @@ fun KairnTheme(
     coverAccent: Int? = null,
     content: @Composable () -> Unit,
 ) {
+    val preview = remember { WashPreview() }
+    // A drag on a control outranks the stored value until the finger is lifted; see [WashPreview].
+    val liveStrength = preview.strength ?: washStrength
+    val liveHue = preview.hue ?: washHue
     val accentPalette = remember(accent, coverAccent) { accentPalette(accent, coverAccent) }
     // Resolved once here rather than at every paint: CUSTOM and MATCH are settings plus a book, not names.
     val coverHue = remember(coverAccent) { coverAccent?.let(::hueOf) }
-    val wash = remember(ambient, washHue, coverHue) { washFor(ambient, washHue, coverHue) }
+    val wash = remember(ambient, liveHue, coverHue) { washFor(ambient, liveHue, coverHue) }
     // Built per accent rather than once at file scope: primary and onPrimary are the accent and its ink, and a
     // cached scheme would keep the first accent for the life of the process.
     val colors = remember(accentPalette) {
@@ -43,7 +47,8 @@ fun KairnTheme(
         LocalSurfaceStyle provides if (glass) SurfaceStyle.Glass else SurfaceStyle.Solid,
         LocalAmbient provides ambient,
         LocalWash provides wash,
-        LocalWashStrength provides washStrength,
+        LocalWashStrength provides liveStrength,
+        LocalWashPreview provides preview,
         LocalHaptics provides haptics,
         LocalAccent provides accentPalette,
     ) {

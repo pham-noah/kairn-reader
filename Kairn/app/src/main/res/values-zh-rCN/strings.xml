@@ -510,4 +510,7 @@
     <string name="s_ambient_flood">浓郁</string>
     <string name="s_ambient_hue">色相</string>
     <string name="s_ambient_match_hint">取用你正在阅读的书的封面颜色</string>
+    <string name="s_liquid">流动</string>
+    <string name="s_glass_flow">流动</string>
+    <string name="s_still">静止</string>
 </resources>

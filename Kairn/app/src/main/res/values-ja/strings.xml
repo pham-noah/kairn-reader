@@ -510,4 +510,7 @@
     <string name="s_ambient_flood">たっぷり</string>
     <string name="s_ambient_hue">色相</string>
     <string name="s_ambient_match_hint">読んでいる本の表紙から色を取ります</string>
+    <string name="s_liquid">リキッド</string>
+    <string name="s_glass_flow">流動</string>
+    <string name="s_still">静止</string>
 </resources>

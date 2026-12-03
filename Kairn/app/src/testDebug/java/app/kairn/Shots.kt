@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kairn.data.Accent
@@ -66,6 +67,7 @@ import app.kairn.ui.screens.UpdateContent
 import app.kairn.ui.screens.UpdateUi
 import app.kairn.ui.screens.StatsContent
 import app.kairn.ui.theme.KairnTheme
+import app.kairn.ui.theme.glassSurface
 import app.kairn.ui.theme.LocalAmbient
 import app.kairn.ui.theme.LocalWash
 import app.kairn.ui.theme.washFor
@@ -90,6 +92,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.kairn.ui.screens.ReadingDefaults
 import app.kairn.data.CoverAccent
+import app.kairn.ui.theme.Glass
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import app.kairn.ui.theme.KType
 
 /**
  * The screenshot probe, kept instead of rewritten.
@@ -544,6 +553,31 @@ class Shots {
     }
 
     // The same sheet on a day the goal is behind you: the bar is full and the line says so.
+    // The sheet a phone below Android 12 gets: no RenderEffect, so no frost, and the opaque glass it has always had.
+    // Haze cannot be captured in this harness at all - it draws through a RenderNode and this paints into a software
+    // Bitmap - so the real frost is a thing only hardware shows. This is the state every other device stays in.
+    @Test fun sheet_frost_fallback() = shoot("sheet-frost-fallback", 822, 1180) {
+        val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+        Box(Modifier.fillMaxSize()) {
+            LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(430.dp)
+                    .clip(shape).glassSurface(shape, fill = Glass.sheetSolid)
+                    .padding(horizontal = Dim.screenPad.dp, vertical = 18.dp),
+            ) {
+                Column {
+                    Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 4.dp).background(Color(0x52FFFFFF), RoundedCornerShape(4.dp)))
+                    Text("Solenoid", style = KType.h2, modifier = Modifier.padding(top = 14.dp))
+                    Text("Mircea Cărtărescu", style = KType.body, color = K.dim)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Continue reading", style = KType.body, color = K.txt, modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Add to collection", style = KType.body, color = K.txt, modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Remove from library", style = KType.body, color = K.dim, modifier = Modifier.padding(vertical = 12.dp))
+                }
+            }
+        }
+    }
+
     @Test fun stats_sheet_goal_met() = shoot("sheet-stats-met", 822, 1180) {
         val today = java.time.LocalDate.now()
         val days = (1 until 14).associate { back ->

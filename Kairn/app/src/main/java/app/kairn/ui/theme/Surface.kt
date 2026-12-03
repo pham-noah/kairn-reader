@@ -3,6 +3,10 @@ package app.kairn.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -11,7 +15,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
@@ -50,6 +58,24 @@ val LocalWash = staticCompositionLocalOf { Glass.wash(Ambient.MINT) }
 val LocalWashStrength = staticCompositionLocalOf { 1f }
 
 /**
+ * What a control is holding down right now, before it is stored. The reader's slide on the intensity rail and on
+ * the hue rail has to reach the backdrop *while the thumb is down* - the saved value only moves on release, and a
+ * slider whose subject does not answer it is a slider that appears broken. The theme root resolves it once and
+ * provides the result through [LocalWashStrength] / [LocalWash], so a live drag costs one provider, not a
+ * parameter threaded through every screen. Null means "nothing is being held".
+ */
+@Stable
+class WashPreview {
+    var strength: Float? by mutableStateOf(null)
+    var hue: Int? by mutableStateOf(null)
+
+    fun clear() { strength = null; hue = null }
+}
+
+/** Provided by [KairnTheme]; controls write into it, nothing else reads it directly. */
+val LocalWashPreview = staticCompositionLocalOf { WashPreview() }
+
+/**
  * One ambient recipe: [veil] is a two-colour cast across the whole backdrop in the direction of [veilAxis],
  * [blooms] are the radial gradients that give that backdrop a centre of gravity.
  */
@@ -73,11 +99,24 @@ val glass: Boolean @Composable get() = LocalSurfaceStyle.current == SurfaceStyle
 
 /** Colour + geometry tokens for the glass surfaces. */
 object Glass {
-    /** Panel fill. Deliberately a DARK translucent tint, not a white one: with no backdrop blur, a white tint over a dark page reads as a hazy white box. */
-    val panelFill = Color(0x9E262C33)     // ~62% of the dark surface colour
+    /**
+     * Panel fill. Deliberately a DARK translucent tint, not a white one: with no backdrop blur, a white tint over a
+     * dark page reads as a hazy white box. At 62% the wash behind a panel was effectively gone and Glass read as a
+     * slab; at 49% the ambient colour arrives through the panel and the rim has something to be an edge *of*.
+     */
+    val panelFill = Color(0x7D1E242B)     // ~49% of the dark surface colour, a step darker to hold the same weight
     val fill = Color(0x14FFFFFF)          // subtle fill for small controls (chips, buttons)
     val well = Color(0x42000000)          // rgba(0,0,0,.26) inset wells: fields, tracks
     val hairline = Color(0x14FFFFFF)      // very subtle edge (~8% white), close to the fill - never a bright outline
+
+    /** How much of the wash's lead bloom is cast into a panel body. 7% tints the slab, 20% paints it. */
+    const val cast = 0.07f
+
+    /** An opaque sheet: Solid, the reader, and every phone below Android 12, where no backdrop blur exists. */
+    val sheetSolid = Color(0xF21B2024)
+
+    /** A frosted sheet's tint over the blur: enough to hold body text, thin enough that the shelf shows through. */
+    val sheetFrost = Color(0xB31A1F25)
 
 
     /**
@@ -87,69 +126,84 @@ object Glass {
      * and Ember glows out of the bottom-right. The veil is the whole backdrop's cast; the blooms give it
      * direction, so two choices can be told apart from the far corner of the screen, not only by hue.
      */
+    // Seven recipes, seven different ways the light falls. They used to be one shape — three corner blooms, a
+    // diagonal veil — coloured seven ways, and on a 46dp dot three of the ten choices at the default hue were
+    // indistinguishable. What separates them now is geometry first and colour second: a count, a radius, an axis,
+    // and a symmetry each recipe owns.
+
+    /** Wide morning light out of one corner, opening across the page. The softest, largest bloom of the seven. */
     private val mintWash = Wash(
-        veil = Color(0x1E7EE0C3) to Color(0x0E62C9D6),
+        veil = Color(0x1E7EE0C3) to Color(0x0A8FD9C6),
         blooms = listOf(
-            bloom(0.00f, 0.00f, 0.75f, Color(0x467EE0C3)),   // mint, out of the top-left corner
-            bloom(1.00f, 0.12f, 0.60f, Color(0x2A80B5EA)),   // sky, right edge
-            bloom(0.05f, 0.85f, 0.55f, Color(0x2262C9D6)),   // teal, lower-left
+            bloom(0.00f, 0.00f, 0.95f, Color(0x307EE0C3)),   // mint, the whole top-left quarter
+            bloom(0.92f, 0.18f, 0.55f, Color(0x2680B5EA)),   // sky, right edge
+            bloom(0.30f, 0.62f, 0.70f, Color(0x1E62C9D6)),   // teal, drifting to the middle
         ),
     )
 
+    /** A horizon: three small blooms on one low line, no corner light at all. The only recipe with a band. */
     private val oceanWash = Wash(
-        veil = Color(0x204F86C6) to Color(0x0C2E6FA8),
+        veil = Color(0x1A4F86C6) to Color(0x082E6FA8),
         veilAxis = VeilAxis.HORIZONTAL,
         blooms = listOf(
-            bloom(1.00f, 0.08f, 0.80f, Color(0x4662C9D6)),   // cyan, the sea in the right-hand window
-            bloom(0.00f, 0.45f, 0.60f, Color(0x2E4F86C6)),
-            bloom(0.55f, 1.00f, 0.55f, Color(0x282E6FA8)),   // deep blue, bottom
+            bloom(0.16f, 0.80f, 0.46f, Color(0x4062C9D6)),   // cyan, the water line, left
+            bloom(0.50f, 0.82f, 0.40f, Color(0x364F86C6)),   // blue, the water line, centre
+            bloom(0.84f, 0.78f, 0.34f, Color(0x2C2E6FA8)),   // deep blue, the water line, right
         ),
     )
 
+    /** The sun on the line: one tight disc low and centred, and the sky above it. The only tight bloom. */
     private val sunsetWash = Wash(
-        veil = Color(0x1AC3A6F0) to Color(0x22FF8A5C),
+        veil = Color(0x16C3A6F0) to Color(0x24FF8A5C),
         veilAxis = VeilAxis.VERTICAL,
         blooms = listOf(
-            bloom(0.50f, 1.00f, 0.80f, Color(0x4AFF8A5C)),   // orange, along the bottom edge: the horizon
-            bloom(0.00f, 0.10f, 0.60f, Color(0x26C3A6F0)),   // violet sky, upper-left
-            bloom(1.00f, 0.55f, 0.55f, Color(0x28E06A8A)),   // coral, right
+            bloom(0.50f, 0.80f, 0.30f, Color(0x4EFF8A5C)),   // the disc: small, low, dead centre
+            bloom(0.50f, 0.05f, 0.90f, Color(0x22C3A6F0)),   // violet sky, wide and high
+            bloom(0.96f, 0.48f, 0.30f, Color(0x1EE06A8A)),   // coral, right edge
         ),
     )
 
+    /** Symmetry: one bloom centred, two mirrored either side. The only recipe with a centre of gravity. */
     private val roseWash = Wash(
-        veil = Color(0x1EE68B9B) to Color(0x0CC3A6F0),
+        veil = Color(0x1AE68B9B) to Color(0x08C3A6F0),
         blooms = listOf(
-            bloom(0.35f, 0.30f, 0.70f, Color(0x46E68B9B)),   // rose, just off centre
-            bloom(1.00f, 0.95f, 0.60f, Color(0x28C3A6F0)),   // violet, bottom-right
-            bloom(0.00f, 1.00f, 0.55f, Color(0x26A85C7A)),   // berry, bottom-left
+            bloom(0.50f, 0.46f, 1.00f, Color(0x46E68B9B)),   // rose, the whole middle
+            bloom(0.12f, 0.14f, 0.46f, Color(0x1CE68B9B)),   // mirrored
+            bloom(0.88f, 0.86f, 0.46f, Color(0x1CE68B9B)),   // mirrored
         ),
     )
 
+    /** Aurora: two very wide sweeps out of the top-right, brighter on the right than anywhere else. */
     private val violetWash = Wash(
-        veil = Color(0x1FC3A6F0) to Color(0x0A4F86C6),
+        veil = Color(0x0C5B4FB0) to Color(0x20C3A6F0),
+        veilAxis = VeilAxis.HORIZONTAL,
         blooms = listOf(
-            bloom(1.00f, 0.00f, 0.80f, Color(0x46C3A6F0)),   // violet, top-right corner
-            bloom(0.00f, 0.55f, 0.60f, Color(0x2E7E6FD6)),   // indigo, left
-            bloom(0.75f, 1.00f, 0.55f, Color(0x264F86C6)),   // blue, bottom
+            bloom(1.00f, 0.00f, 1.10f, Color(0x3EC3A6F0)),   // violet, the widest bloom in the app
+            bloom(0.55f, 0.34f, 0.85f, Color(0x22B39CF0)),   // the sweep across the middle
+            bloom(0.10f, 0.86f, 0.45f, Color(0x1C4F86C6)),   // blue anchor, lower-left
         ),
     )
 
+    /** Dappled: five small blooms scattered with no corner light. The only recipe without one big source. */
     private val forestWash = Wash(
-        veil = Color(0x1E4FA57A) to Color(0x0C6FBF8F),
+        veil = Color(0x104FA57A) to Color(0x062F5A44),
         blooms = listOf(
-            bloom(0.00f, 1.00f, 0.80f, Color(0x464FA57A)),   // moss, bottom-left corner
-            bloom(1.00f, 0.05f, 0.60f, Color(0x286FBF8F)),   // fern, top-right
-            bloom(0.65f, 1.00f, 0.55f, Color(0x2A2F5A44)),   // pine, along the bottom
+            bloom(0.18f, 0.28f, 0.38f, Color(0x3E4FA57A)),   // moss, upper-left
+            bloom(0.64f, 0.16f, 0.30f, Color(0x346FBF8F)),   // fern, upper-right
+            bloom(0.40f, 0.60f, 0.34f, Color(0x304FA57A)),   // moss, middle
+            bloom(0.84f, 0.58f, 0.30f, Color(0x2A6FBF8F)),   // fern, middle-right
+            bloom(0.14f, 0.86f, 0.36f, Color(0x242F5A44)),   // pine, lower-left
         ),
     )
 
+    /** Low fire: a tight corner fire, and one amber spark held high above it. The only recipe with a spark. */
     private val emberWash = Wash(
-        veil = Color(0x16E8B45C) to Color(0x1AFF6B4A),
+        veil = Color(0x14E8B45C) to Color(0x1CFF5A3C),
         veilAxis = VeilAxis.VERTICAL,
         blooms = listOf(
-            bloom(1.00f, 1.00f, 0.80f, Color(0x48FF6B4A)),   // fire, bottom-right corner
-            bloom(0.00f, 0.80f, 0.60f, Color(0x28E8503C)),   // red, lower-left
-            bloom(0.80f, 0.00f, 0.55f, Color(0x24FFC27A)),   // amber, top
+            bloom(1.00f, 1.00f, 0.72f, Color(0x48FF6B4A)),   // fire, gathered into the bottom-right corner
+            bloom(0.62f, 0.88f, 0.42f, Color(0x2AFF8A5C)),   // the smear along the bottom
+            bloom(0.20f, 0.10f, 0.18f, Color(0x30FFC27A)),   // the spark: the smallest bloom in the app
         ),
     )
 
@@ -308,23 +362,63 @@ fun Modifier.ambientWash(strength: Float = 1f): Modifier {
 }
 
 /**
- * The shared panel recipe: a dark translucent fill, a hairline edge. No specular sheen and no drop shadow.
+ * The shared panel recipe: a translucent fill and a beveled rim — the edge, not the body.
  *
- * The sheen was a white gradient across the top of every panel and the shadow a soft black band under it, and
- * together they were the tell: every card, chip and button on screen wearing a highlight and a glow. On a dark
- * theme depth comes from surface steps and hairlines — the fill is already a step up from the page — so the panel
- * is its own light and needs neither.
+ * A white gradient across the top of every panel was once tried and removed, and it was the tell: every card, chip
+ * and button on screen wearing a highlight. So the light lives in the 1dp edge only. The rim runs bright at the
+ * top-left to dark at the bottom-right, the way a pane catches a light source above and behind the reader, and it
+ * flips for a fill that is already light — a bright edge on a pale pill reads as a glow, a dark one as a cut.
+ *
+ * The body stays flat on purpose. On a dark theme the depth is the surface step and the edge, and a panel that
+ * lights itself in the middle is the one thing that made Glass read as a photograph of glass rather than glass.
  */
+@Composable
 fun Modifier.glassSurface(
     shape: Shape,
     fill: Color = Glass.panelFill,
     elevation: Dp = 0.dp,
     hairline: Color = Glass.hairline,
-): Modifier = this
+): Modifier {
+    // The panel picks up the light it stands in: a cast of the wash's lead bloom, so a sunrise sits warm inside the
+    // cards and a forest reads green. Real glass is coloured by what is behind it; with no backdrop blur this cast
+    // is the only way a panel belongs to the wash instead of floating over it as a neutral grey slab.
+    val cast = LocalWash.current.blooms.firstOrNull()?.second
+        ?.copy(alpha = Glass.cast)
+        ?: Color.Transparent
+    return this
     .glassShadow(elevation, shape = shape)
     .clip(shape)
     .background(fill, shape)
-    .border(1.dp, hairline, shape)
+    // Under the children, never over them: the cast tints the pane, not the words on it.
+    .background(cast, shape)
+    .drawWithCache {
+        val r = (shape.createOutline(size, layoutDirection, this) as? Outline.Rounded)
+            ?.roundRect?.topLeftCornerRadius?.x ?: 0f
+        // Which side of the fill is lit: a dark pane catches a bright edge, a pale one is cut by a dark edge.
+        val pale = fill.compositeOver(K.bg).luminance() > 0.32f
+        val rim = Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to if (pale) Color(0x24FFFFFF) else Color(0x59FFFFFF),
+                0.55f to hairline,
+                1f to if (pale) Color(0x24000000) else Color(0x3D000000),
+            ),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+        )
+        val width = 1.dp.toPx()
+        onDrawWithContent {
+            drawContent()
+            // Half a pixel in, so the stroke's outer edge lands inside the clip instead of being cut by it.
+            drawRoundRect(
+                brush = rim,
+                topLeft = Offset(width / 2f, width / 2f),
+                size = Size(size.width - width, size.height - width),
+                cornerRadius = CornerRadius(r - width / 2f, r - width / 2f),
+                style = Stroke(width),
+            )
+        }
+    }
+}
 
 /** A soft drop shadow in a SINGLE draw pass: a gradient brush built once per size (drawWithCache) and painted as one rect, so it allocates nothing per frame and adds no offscreen RenderNode. */
 fun Modifier.glassShadow(elevation: Dp, color: Color = Color.Black, shape: Shape = RectangleShape): Modifier =

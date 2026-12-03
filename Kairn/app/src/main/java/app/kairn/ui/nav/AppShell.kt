@@ -7,6 +7,7 @@ import app.kairn.ui.ReaderActivity
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,11 +19,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import app.kairn.R
 import app.kairn.data.Book
@@ -31,6 +37,7 @@ import app.kairn.data.Clippings
 import app.kairn.data.OpdsClient
 import app.kairn.data.Update
 import app.kairn.ui.kit.*
+import dev.chrisbanes.haze.HazeState
 import app.kairn.ui.screens.*
 import app.kairn.ui.theme.SOLID_WASH
 import app.kairn.ui.theme.ambientWash
@@ -51,6 +58,7 @@ enum class Overlay { Onboarding, Add, Backup, Catalog }
 internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val toast = remember { ToastState() }
     val settings by deps.store.settings.collectAsState()
 
@@ -159,10 +167,67 @@ internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
         overlay = if (overlay == Overlay.Catalog) Overlay.Add else null
     }
 
-    CompositionLocalProvider(LocalToast provides toast) {
-        Box(Modifier.fillMaxSize().ambientWash(if (glass) 1f else SOLID_WASH)) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).then(if (overlay == null) Modifier.tabSwipe(tab) { tab = it } else Modifier)) {
+    // The window content a sheet can be frosted against: the tabs mark themselves as the source, and every
+    // sheet in here reads it. One state, so the library grid and the sheet agree on coordinates.
+    val haze = remember { HazeState() }
+
+    // A lensed sheet covers the window, tab bar and all. The bar cannot draw over it and must not sit under it
+    // as a strip of the old screen, so the screen with a sheet up stands it down until the sheet is gone.
+    val lensSheetOpen = remember { mutableStateOf(false) }
+
+    val onDownloadUpdate = {
+        val r = updateUi.release
+        if (r != null && !updateUi.downloading) {
+            updateUi.downloading = true
+            updateUi.progress = 0f
+            scope.launch {
+                val f = Update.download(ctx, r) { p -> updateUi.progress = p }
+                updateUi.downloading = false
+                if (f == null) toast.show(ctx.getString(R.string.toast_update_download_failed))
+                else updateUi.apk = f
+            }
+        }
+    }
+    val onInstallUpdate = {
+        val a = updateUi.apk
+        if (a != null && !Update.install(ctx, a)) toast.show(ctx.getString(R.string.toast_update_open_failed))
+    }
+
+    // The shell owns two sheets of its own - the update offer and "replace or merge?" - and draws them above
+    // whatever tab is up, so there is no screen that could host them. The shell gets the host instead, wrapping
+    // everything it draws; a screen's own host sits inside it. Only one is ever live, so the effects never stack.
+    val restoreUri = backupFlow.pendingRestore
+    val lensed = settings.glass && lensAvailable()
+    val shellSheet: (@Composable ColumnScope.() -> Unit)? = when {
+        !lensed -> null
+        restoreUri != null -> ({ RestoreContent(backupFlow.restoreName()) { replace -> backupFlow.applyRestore(restoreUri, replace) } })
+        updateUi.open -> ({ UpdateContent(updateUi, onCheck = { checkUpdates(openSheet = true) }, onDownload = onDownloadUpdate, onInstall = onInstallUpdate) })
+        else -> null
+    }
+    val shellTitle = when {
+        restoreUri != null -> ctx.getString(R.string.s_restore_from_a_backup)
+        updateUi.open -> ctx.getString(R.string.s_software_update)
+        else -> null
+    }
+
+    CompositionLocalProvider(LocalToast provides toast, LocalHaze provides haze, LocalLensSheetOpen provides lensSheetOpen) {
+        LensedSheetHost(
+            flow = settings.glassFlow,
+            sheet = shellSheet,
+            onDismiss = { backupFlow.cancelRestore(); updateUi.open = false },
+            title = shellTitle,
+            // The wash goes on the column, inside the layer: a shader can only sample what is in its own layer.
+            overlay = { toast.Host(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp)) },
+        ) {
+            // The bar floats. Content runs the full height of the window and the shelf scrolls under the plate,
+            // which is the only way a frosted bar can show anything: it needs something behind it to blur.
+            var barInset by remember { mutableStateOf(0.dp) }
+            val topScrim = remember { mutableFloatStateOf(0f) }
+            val stripAlpha by animateFloatAsState(topScrim.floatValue, tween(200), label = "topScrim")
+            val statusBarDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+            Box(Modifier.fillMaxSize().ambientWash(if (glass) 1f else SOLID_WASH)) {
+                CompositionLocalProvider(LocalBarInset provides barInset, LocalTopScrim provides topScrim) {
+                Box(Modifier.fillMaxSize().then(if (hazeFrostAvailable()) Modifier.hazeBackdrop(haze) else Modifier).then(if (overlay == null) Modifier.tabSwipe(tab) { tab = it } else Modifier)) {
                     when (overlay) {
                         Overlay.Onboarding -> OnboardingScreen(deps.store) { goAdd ->
                             deps.store.saveSettings { it.copy(onboarded = true) }; overlay = if (goAdd) Overlay.Add else null
@@ -232,35 +297,37 @@ internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
                         }
                     }
                 }
-                if (overlay == null) KNavBar(tab, { tab = it })
+                }
+                // The status-bar strip. Books slide under it and go soft, which is what makes a scrolling
+                // header feel like paper passing under glass instead of a title that vanished. Frosted, not a
+                // gradient: the strip is only 24dp tall plus the inset, so it uses the plate's radius - a
+                // taller blur would soften a band the reader is looking straight through.
+                if (glass && hazeFrostAvailable() && stripAlpha > 0.01f) Box(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusBarDp + 12.dp)
+                        .graphicsLayer { alpha = stripAlpha }
+                        .frosted(haze, RectangleShape, Color.Transparent, plateFrostStyle),
+                )
+                if (overlay == null && !lensSheetOpen.value && shellSheet == null) KNavBar(
+                    tab, { tab = it },
+                    // Measured, not assumed: the plate's height moves with the font scale and the gesture bar,
+                    // and the screens add exactly this much to their own bottom padding.
+                    Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                        barInset = with(density) { it.height.toDp() } + 4.dp
+                    },
+                )
             }
-            toast.Host(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+        }
 
-            if (updateUi.open) UpdateSheet(
+        // No pane to draw below Android 13, in Solid, or with the lens switched off: both of these keep the
+        // dialogs they have always been.
+        if (updateUi.open && !lensed) UpdateSheet(
                 updateUi,
                 onCheck = { checkUpdates(openSheet = true) },
-                onDownload = {
-                    val r = updateUi.release
-                    if (r != null && !updateUi.downloading) {
-                        updateUi.downloading = true
-                        updateUi.progress = 0f
-                        scope.launch {
-                            val f = Update.download(ctx, r) { p -> updateUi.progress = p }
-                            updateUi.downloading = false
-                            if (f == null) toast.show(ctx.getString(R.string.toast_update_download_failed))
-                            else updateUi.apk = f
-                        }
-                    }
-                },
-                onInstall = {
-                    val a = updateUi.apk
-                    if (a != null && !Update.install(ctx, a)) toast.show(ctx.getString(R.string.toast_update_open_failed))
-                },
-                onClose = { updateUi.open = false },
-            )
-
-            backupFlow.RestoreConfirmation()
-        }
+            onDownload = onDownloadUpdate,
+            onInstall = onInstallUpdate,
+            onClose = { updateUi.open = false },
+        )
+        if (!lensed) backupFlow.RestoreConfirmation()
     }
 }
 
@@ -285,7 +352,7 @@ internal class ShellDeps(
  * the threshold, so the "Continue reading" shelf keeps its horizontal scroll. 110 dp and a completed drag, so
  * a short nudge does nothing.
  */
-private fun Modifier.tabSwipe(tab: Tab, onSwipe: (Tab) -> Unit): Modifier = pointerInput(tab) {
+internal fun Modifier.tabSwipe(tab: Tab, onSwipe: (Tab) -> Unit): Modifier = pointerInput(tab) {
     var total = 0f
     detectHorizontalDragGestures(
         onDragStart = { total = 0f },

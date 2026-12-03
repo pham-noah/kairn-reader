@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairn.R
@@ -89,7 +90,7 @@ fun BackupScreen(
                         KCard(padding = 16) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                                 Icon(Icons.Default.Check, null, tint = A.accent, modifier = Modifier.size(24.dp))
-                                Column { Text(stringResource(R.string.s_backup_saved), fontWeight = FontWeight.Bold, color = K.txt); Text(ui.fileName, style = KType.small, modifier = Modifier.padding(top = 2.dp)); Text(ui.detail, style = KType.small.copy(color = K.dim)) }
+                                Column(Modifier.weight(1f)) { Text(stringResource(R.string.s_backup_saved), fontWeight = FontWeight.Bold, color = K.txt); Text(ui.fileName, style = KType.small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)); Text(ui.detail, style = KType.small.copy(color = K.dim)) }
                             }
                         }
                         KButton(stringResource(R.string.s_done), { ui.phase = BackupPhase.Idle }, style = KButtonStyle.Secondary)
@@ -103,17 +104,26 @@ fun BackupScreen(
 /** Restore sheet: merge or replace, with the safety-copy promise (DS-01). */
 @Composable
 fun RestoreSheet(fileName: String, onDismiss: () -> Unit, onRestore: (replace: Boolean) -> Unit) {
-    var replace by remember { mutableStateOf(false) }
     KSheet(onDismiss, stringResource(R.string.s_restore_from_a_backup)) {
-        KCard(padding = 16) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Description, null, tint = K.mut, modifier = Modifier.size(24.dp)); Text(fileName, fontWeight = FontWeight.Bold, color = K.txt)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        KRadioRow(stringResource(R.string.s_merge_with_what_is_here), stringResource(R.string.s_keeps_both_if_a_book_is_in_both_the_late), !replace, { replace = false })
-        KRadioRow(stringResource(R.string.s_replace_everything), stringResource(R.string.s_makes_this_phone_match_the_backup), replace, { replace = true })
-        Text(stringResource(R.string.s_kairn_saves_a_safety_copy_of_your_curren), style = KType.small.copy(color = K.dim), modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 16.dp))
-        KButton(stringResource(R.string.s_restore), { onRestore(replace) })
+        RestoreContent(fileName, onRestore)
     }
+}
+
+/**
+ * The rows only. A lensed sheet is not a Dialog, so its body has to be a composable of its own rather than a
+ * lambda handed to `KSheet` - the shell's host draws this one, and the dialog above draws the same thing.
+ */
+@Composable
+fun RestoreContent(fileName: String, onRestore: (replace: Boolean) -> Unit) {
+    var replace by remember { mutableStateOf(false) }
+    KCard(padding = 16) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Description, null, tint = K.mut, modifier = Modifier.size(24.dp)); Text(fileName, fontWeight = FontWeight.Bold, color = K.txt)
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    KRadioRow(stringResource(R.string.s_merge_with_what_is_here), stringResource(R.string.s_keeps_both_if_a_book_is_in_both_the_late), !replace, { replace = false })
+    KRadioRow(stringResource(R.string.s_replace_everything), stringResource(R.string.s_makes_this_phone_match_the_backup), replace, { replace = true })
+    Text(stringResource(R.string.s_kairn_saves_a_safety_copy_of_your_curren), style = KType.small.copy(color = K.dim), modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 16.dp))
+    KButton(stringResource(R.string.s_restore), { onRestore(replace) })
 }

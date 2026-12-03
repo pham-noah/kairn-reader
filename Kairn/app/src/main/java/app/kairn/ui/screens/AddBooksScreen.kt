@@ -29,6 +29,7 @@ import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
+import app.kairn.ui.theme.ambientWash
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -72,6 +73,22 @@ fun AddBooksScreen(
         while (running) { receivedCount = received.get(); last = lastReceived[0]; delay(800) }
     }
 
+    // The add-books chooser is lensed like the library's sheets: drawn in this window, so the shader has a
+    // backdrop to bend. Below Android 13, or in Solid, it is the dialog it has always been.
+    val lensed = settings.glass && lensAvailable()
+    val lensFlag = LocalLensSheetOpen.current
+    SideEffect { lensFlag.value = lensed && chooser }
+    DisposableEffect(Unit) { onDispose { lensFlag.value = false } }
+    LensedSheetHost(
+        flow = settings.glassFlow,
+        title = stringResource(R.string.s_add_books),
+        onDismiss = { chooser = false },
+        sheet = if (!lensed || !chooser) null else ({
+            KAction(stringResource(R.string.add_folder), Icons.Default.Folder, { chooser = false; onPickFolder() }, divider = false)
+            KAction(stringResource(R.string.s_pick_epub_files), Icons.Default.Description, { chooser = false; onPickBook() })
+        }),
+    ) {
+    Box(Modifier.fillMaxSize().then(if (lensed) Modifier.ambientWash(1f) else Modifier)) {
     Column(Modifier.fillMaxSize()) {
         KSubHeader(stringResource(R.string.s_add_books), onBack, subtitle = stringResource(R.string.s_everything_here_works_without_internet))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dim.screenPad.dp).padding(bottom = 24.dp)) {
@@ -178,7 +195,9 @@ fun AddBooksScreen(
             }
         }
     }
-    if (chooser) KSheet({ chooser = false }, stringResource(R.string.s_add_books)) {
+    }
+    }
+    if (!lensed && chooser) KSheet({ chooser = false }, stringResource(R.string.s_add_books)) {
         KAction(stringResource(R.string.add_folder), Icons.Default.Folder, { chooser = false; onPickFolder() }, divider = false)
         KAction(stringResource(R.string.s_pick_epub_files), Icons.Default.Description, { chooser = false; onPickBook() })
     }

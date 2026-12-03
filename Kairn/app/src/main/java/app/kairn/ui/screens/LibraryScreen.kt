@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import app.kairn.ui.kit.pressFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -33,6 +34,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -73,6 +76,7 @@ import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
+import app.kairn.ui.theme.ambientWash
 
 private enum class SortBy(@androidx.annotation.StringRes val label: Int) {
     RECENT(R.string.s_sort_recent), TITLE(R.string.s_sort_title), AUTHOR(R.string.s_sort_author), ADDED(R.string.s_sort_added),
@@ -143,12 +147,13 @@ private class LibActions(
 @Composable
 private fun GridBookCell(b: Book, store: Store, actions: LibActions, selected: Boolean) {
     val cellInteraction = remember { MutableInteractionSource() }
+    val held by cellInteraction.collectIsPressedAsState()
     Column(
         Modifier.pressFeedback(cellInteraction, pressedScale = 0.96f)
             .combinedClickable(interactionSource = cellInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }),
     ) {
         Box {
-            KCover(b, store.thumbFile(b.id).path, Modifier.fillMaxWidth(), fallbackPath = store.coverFile(b.id).path)
+            KCover(b, store.thumbFile(b.id).path, Modifier.fillMaxWidth(), fallbackPath = store.coverFile(b.id).path, pressed = held)
             // Picked: a mint ring around the cover, so it reads as "selected" and not as the finished badge.
             if (selected) {
                 val shape = remember { RoundedCornerShape(topStart = 8.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 8.dp) }
@@ -184,9 +189,11 @@ private fun GridBookCell(b: Book, store: Store, actions: LibActions, selected: B
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ListBookRow(b: Book, store: Store, actions: LibActions, selected: Boolean) {
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    val rowInteraction = remember { MutableInteractionSource() }
+    val held by rowInteraction.collectIsPressedAsState()
+    Row(Modifier.fillMaxWidth().combinedClickable(interactionSource = rowInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selected) PickMark()
-        KCover(b, store.thumbFile(b.id).path, Modifier.width(46.dp), compact = true, fallbackPath = store.coverFile(b.id).path)
+        KCover(b, store.thumbFile(b.id).path, Modifier.width(46.dp), compact = true, fallbackPath = store.coverFile(b.id).path, pressed = held)
         Column(Modifier.weight(1f)) {
             Text(b.title, style = KType.title.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(b.author, style = KType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -569,7 +576,128 @@ fun LibraryScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Every sheet this screen opens is drawn in this window, not in a Dialog: a Dialog is its own window, and a
+    // shader inside one cannot see the shelf it is supposed to bend. Below Android 13 (no AGSL) or in the Solid
+    // style there is no shader at all, so the dialog sheets stay exactly as they were.
+    val lensed = cfg.glass && lensAvailable()
+    // The tab bar lives under this screen; a sheet here covers the window, so the bar stands down while it is up.
+    val lensSheetFlag = LocalLensSheetOpen.current
+    // The host holds one pane, and every route in this screen closes the others as it opens: so which sheet is
+    // open is simply which slot is non-null, and one `when` decides it.
+    val anySheet = details != null || actions != null || editing != null || quickAdd != null ||
+        bulkTo || bulkTag || problem != null || statsOpen
+    SideEffect { lensSheetFlag.value = lensed && anySheet }
+    DisposableEffect(Unit) { onDispose { lensSheetFlag.value = false } }
+    val detailBook = details?.let { b -> books.firstOrNull { it.id == b.id } ?: b }
+    // Hoisted: stringResource cannot be called from an onClick lambda.
+    val removedToast = stringResource(R.string.s_removed_the_file_itself_was_not_touched)
+    val finishedCount = books.count { it.status == Status.FINISHED }
+    // Read into locals first: `problem` and `actions` are delegated properties, and Kotlin will not smart-cast
+    // those to non-null no matter where the null check sits.
+    val openProblem = problem
+    val openActions = actions
+    val openEdit = editing
+    val openQuick = quickAdd
+    val openDetail = detailBook
+    val sheetTitle: String? = when {
+        openProblem != null -> if (openProblem.missing) stringResource(R.string.missing_file) else stringResource(R.string.bad_file_title)
+        openDetail != null -> stringResource(R.string.s_about_this_book)
+        openActions != null -> openActions.title
+        openEdit != null -> stringResource(R.string.s_edit_details)
+        openQuick != null -> stringResource(R.string.tab_collections)
+        bulkTo -> stringResource(R.string.s_add_to_collection)
+        bulkTag -> stringResource(R.string.s_group_tags)
+        statsOpen -> stringResource(R.string.s_your_reading)
+        else -> null
+    }
+    val dismissSheet: () -> Unit = {
+        when {
+            problem != null -> problem = null
+            detailBook != null -> details = null
+            actions != null -> actions = null
+            editing != null -> editing = null
+            quickAdd != null -> quickAdd = null
+            bulkTo -> bulkTo = false
+            bulkTag -> bulkTag = false
+            statsOpen -> statsOpen = false
+        }
+    }
+    // Typed here, not at the call: the slot is a composable receiver lambda and Kotlin needs the expected type
+    // before it can see that. Each body is its own composable so this stays a list of choices, not a wall of UI.
+    val sheetSlot: (@Composable ColumnScope.() -> Unit)? = if (!lensed) null else when {
+        openProblem != null -> ({
+            ProblemBody(
+                openProblem,
+                onKeep = { problem = null },
+                onRemove = { store.remove(openProblem.id); problem = null; toast.show(removedToast) },
+            )
+        })
+        detailBook != null -> ({
+            BookDetailBody(
+                book = detailBook, store = store, library = library,
+                onClose = { details = null },
+                onOpen = { details = null; currentOpen(detailBook) },
+                onEdit = { details = null; editing = detailBook },
+                onRemove = { store.remove(detailBook.id); details = null; toast.show(removedToast) },
+            )
+        })
+        openActions != null -> ({
+            BookActionsBody(
+                b = openActions,
+                onDetails = { details = openActions; actions = null },
+                onEdit = { editing = openActions; actions = null },
+                onQuickAdd = { quickAdd = openActions; actions = null },
+                onSelect = { selecting = true; picked = setOf(openActions.id); actions = null },
+                onToggleStatus = {
+                    store.update(openActions.id) { it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED) }
+                    actions = null
+                },
+                onRemove = { store.remove(openActions.id); actions = null; toast.show(removedToast) },
+            )
+        })
+        openEdit != null -> ({ EditBookContent(openEdit, store) { editing = null } })
+        openQuick != null -> {
+            // Read the live record, so the chips follow the store instead of the copy the sheet opened with.
+            val cur = books.firstOrNull { it.id == openQuick.id } ?: openQuick
+            ({ QuickAddBody(cur, knownCols) { name ->
+                store.update(cur.id) { b -> b.copy(collections = if (name in b.collections) b.collections - name else (b.collections + name).distinct()) }
+            } })
+        }
+        bulkTo -> ({ BulkSheetBody(picked.size, knownCols, emptySet()) { name ->
+            val n = picked.size
+            picked.forEach { id -> store.update(id) { b -> b.copy(collections = (b.collections + name).distinct()) } }
+            toast.show(ctx.resources.getQuantityString(R.plurals.books_added_to, n, n, name))
+            bulkTo = false; selecting = false; picked = emptySet()
+        } })
+        bulkTag -> ({ BulkSheetBody(picked.size, knownTags, emptySet(), stringResource(R.string.s_no_tags_yet)) { t ->
+            val n = picked.size
+            picked.forEach { id -> store.update(id) { b -> b.copy(tags = (b.tags + t).distinct()) } }
+            toast.show(ctx.resources.getQuantityString(R.plurals.books_added_to, n, n, t))
+            bulkTag = false; selecting = false; picked = emptySet()
+        } })
+        statsOpen -> ({ StatsContent(stats, finishedCount, cfg.dailyGoal) { g -> store.saveSettings { it.copy(dailyGoal = g) } } })
+        else -> null
+    }
+    LensedSheetHost(
+        flow = cfg.glassFlow,
+        title = sheetTitle,
+        onDismiss = dismissSheet,
+        sheet = sheetSlot,
+    ) {
+    // The wash is painted by the shell *behind* this screen, and a shader can only sample its own layer - so
+    // inside the lens the backdrop would be transparent, and the sheet would bend nothing but black. Painting
+    // the same wash here (same strength the shell uses for this style) gives the lens a real backdrop to bend.
+    Box(Modifier.fillMaxSize().then(if (lensed) Modifier.ambientWash(1f) else Modifier)) {
+        // Hoisted so the shell's status-bar strip can tell when something has gone under it: the strip lives in
+        // the shell (it cannot sample its own source from in here) and this is the only thing it listens to.
+        val gridState = rememberLazyGridState()
+        val listState = rememberLazyListState()
+        val topScrim = LocalTopScrim.current
+        val topPad = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+        val scrolled = if (grid) (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 4)
+                       else (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4)
+        LaunchedEffect(scrolled) { topScrim.floatValue = if (scrolled) 1f else 0f }
+
         if (books.isEmpty() && !loaded) {
             // The first library read is still running: show the header only, not the empty state, which
             // would flash before the grid appears.
@@ -592,14 +720,14 @@ fun LibraryScreen(
         } else if (grid) {
             // Adaptive, not fixed: three columns on a phone, more on a tablet, and the cell never gets
             // narrower than a readable width when the font scale grows.
-            LazyVerticalGrid(GridCells.Adaptive((96 * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp), Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("library-grid"), contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, top = if (selecting) 56.dp else 0.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive((96 * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp), Modifier.fillMaxSize().imePadding().testTag("library-grid"), contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, top = topPad + if (selecting) 56.dp else 0.dp, bottom = 24.dp + LocalBarInset.current),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(20.dp), state = gridState) {
                 item(span = { GridItemSpan(maxLineSpan) }) { Header() }
                 if (shown.isEmpty() && filtering) item(span = { GridItemSpan(maxLineSpan) }) { NoMatches { query = ""; status = null; onShelf(null) } }
                 items(shown, key = { it.id }, contentType = { CT_GRID }) { b -> GridBookCell(b, store, actions_, b.id in picked) }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("library-grid"), contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, top = if (selecting) 56.dp else 0.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.fillMaxSize().imePadding().testTag("library-grid"), contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, top = topPad + if (selecting) 56.dp else 0.dp, bottom = 24.dp + LocalBarInset.current), verticalArrangement = Arrangement.spacedBy(6.dp), state = listState) {
                 item { Header() }
                 if (shown.isEmpty() && filtering) item { NoMatches { query = ""; status = null; onShelf(null) } }
                 items(shown, key = { it.id }, contentType = { CT_LIST }) { b -> ListBookRow(b, store, actions_, b.id in picked) }
@@ -639,9 +767,8 @@ fun LibraryScreen(
     }
     BackHandler(selecting) { selecting = false; picked = emptySet() }
 
-    // Hoisted: stringResource cannot be called from an onClick lambda.
-    val removedToast = stringResource(R.string.s_removed_the_file_itself_was_not_touched)
-
+    // Below Android 13, or in the Solid style, the sheets are the dialogs they have always been.
+    if (!lensed) {
     problem?.let { b ->
         KSheet({ problem = null }, if (b.missing) stringResource(R.string.missing_file) else stringResource(R.string.bad_file_title)) {
             Text(if (b.missing) stringResource(R.string.s_the_file_was_moved_or_deleted_your_place)
@@ -711,7 +838,7 @@ fun LibraryScreen(
         }
     }
     editing?.let { EditBookSheet(it, store) { editing = null } }
-    details?.let { opened ->
+    if (!lensed) details?.let { opened ->
         // The live record, so the sheet follows a status change made inside it or behind it.
         val cur = books.firstOrNull { it.id == opened.id } ?: opened
         BookDetailSheet(
@@ -725,6 +852,8 @@ fun LibraryScreen(
     if (statsOpen) {
         val finished = books.count { it.status == Status.FINISHED }
         StatsSheet(stats, finished, cfg.dailyGoal, { g -> store.saveSettings { it.copy(dailyGoal = g) } }) { statsOpen = false }
+    }
+    }
     }
 }
 
@@ -782,6 +911,52 @@ private fun ContinueShelf(list: List<Book>, store: Store, onOpen: (Book) -> Unit
             }
         }
     }
+}
+
+/** A book whose file is missing or damaged: the reader's place and notes survive whatever they choose. */
+@Composable
+private fun ProblemBody(b: Book, onKeep: () -> Unit, onRemove: () -> Unit) {
+    Text(if (b.missing) stringResource(R.string.s_the_file_was_moved_or_deleted_your_place)
+         else stringResource(R.string.s_bad_file_damaged), style = KType.body.copy(color = K.mut))
+    Column(Modifier.padding(top = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        KButton(stringResource(R.string.s_keep_it), onKeep)
+        KButton(stringResource(R.string.s_remove_from_library), onRemove, style = KButtonStyle.Danger)
+    }
+}
+
+/** The long-press menu for one book. Rows only: the sheet around them is the host's job. */
+@Composable
+private fun BookActionsBody(
+    b: Book,
+    onDetails: () -> Unit, onEdit: () -> Unit, onQuickAdd: () -> Unit,
+    onSelect: () -> Unit, onToggleStatus: () -> Unit, onRemove: () -> Unit,
+) {
+    KAction(stringResource(R.string.s_details), Icons.Default.Info, onDetails, divider = false)
+    KAction(stringResource(R.string.s_edit_details_collections_and_tags), Icons.Default.Edit, onEdit)
+    // One tap to file a book, instead of entering selection mode for a single book.
+    KAction(stringResource(R.string.s_add_to_a_collection), Icons.Default.BookmarkAdd, onQuickAdd)
+    KAction(stringResource(R.string.s_select_several_books), Icons.Default.LibraryAdd, onSelect)
+    KAction(
+        if (b.status == Status.FINISHED) stringResource(R.string.s_mark_as_reading) else stringResource(R.string.s_mark_as_finished),
+        Icons.Default.CheckCircle, onToggleStatus,
+    )
+    KAction(stringResource(R.string.s_remove_from_library), Icons.Default.Delete, onRemove, danger = true)
+}
+
+/** Put one book into a collection: the chips are the whole sheet. */
+@Composable
+private fun QuickAddBody(cur: Book, cols: List<String>, onToggle: (String) -> Unit) {
+    Text(stringResource(R.string.s_tap_a_collection_to_put_this_book_in_it), style = KType.small, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
+    NameChips(cols, cur.collections.toSet()) { name -> onToggle(name) }
+    Spacer(Modifier.height(16.dp))
+}
+
+/** The two selection sheets say the same thing: how many books, then the chips that file them. */
+@Composable
+private fun BulkSheetBody(picked: Int, names: List<String>, selected: Set<String>, emptyLabel: String? = null, onPick: (String) -> Unit) {
+    Text(pluralStringResource(R.plurals.books_picked, picked, picked), style = KType.small, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
+    if (emptyLabel != null) NameChips(names, selected, emptyLabel) { onPick(it) } else NameChips(names, selected) { onPick(it) }
+    Spacer(Modifier.height(16.dp))
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -36,8 +36,8 @@ android {
         applicationId = "app.kairn"
         minSdk = 26            // DEC-10: Android 8.0
         targetSdk = 36
-        versionCode = 30
-        versionName = "1.1.13"
+        versionCode = 31
+        versionName = "1.1.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -130,6 +130,14 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    // Backdrop blur for the glass sheets. Compose can blur only its own content, so a panel that shows what
+    // is behind it needs the capture Haze does: the library marks itself as a source, the sheet reads it.
+    // Apache-2.0, no Play services - DEC-14 holds.
+    // 1.5.4, not 2.x: Haze 2 requires compileSdk 37 and this app compiles against 36. 1.5.4 is built
+    // against Compose 1.7.8/Kotlin 2.1 - the same era as this app's BOM - and carries the cross-window
+    // dialog capture the sheets need.
+    implementation("dev.chrisbanes.haze:haze:1.5.4")
 
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
     implementation(composeBom)

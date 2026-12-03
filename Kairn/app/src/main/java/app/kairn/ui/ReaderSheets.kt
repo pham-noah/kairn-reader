@@ -31,6 +31,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
@@ -108,7 +109,7 @@ internal fun TtsSheet(
     onPreview: (Int) -> Unit = {},
 ) {
     KControl(stringResource(R.string.s_speech_rate), stringResource(R.string.s_speech_rate_value, prefs.speechRate)) {
-        KSlider(prefs.speechRate, onRate, 0.6f..2f)
+        KSlider(prefs.speechRate, onRate, 0.6f..2f, step = 0.1f)
     }
     Text(stringResource(R.string.s_speech_rate_hint), style = KType.small.copy(color = K.dim),
         modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 16.dp))
@@ -256,7 +257,7 @@ internal fun DisplaySheet(
     KSegmented(pageModes.map { stringResource(it) }, if (prefs.scroll) 1 else 0, { onChange(prefs.copy(scroll = it == 1)) })
     if (prefs.scroll) {
         KControl(stringResource(R.string.s_scroll_speed), stringResource(R.string.s_dp_per_second, prefs.scrollSpeed.toInt())) {
-            KSlider(prefs.scrollSpeed, { onChange(prefs.copy(scrollSpeed = it)) }, 20f..200f)
+            KSlider(prefs.scrollSpeed, { onChange(prefs.copy(scrollSpeed = it)) }, 20f..200f, step = 10f)
         }
     }
     // A phone has no room for two readable columns, so the choice is not offered there, and a value
@@ -272,12 +273,15 @@ internal fun DisplaySheet(
             onChange(prefs.copy(fontFamily = fontValues[it]))
         })
     }
-    KControl(stringResource(R.string.s_text_size), stringResource(R.string.value_percent, (prefs.fontScale * 100).toInt())) { KSlider(prefs.fontScale.toFloat(), { onChange(prefs.copy(fontScale = it.toDouble())) }, 0.7f..2.5f) }
-    KControl(stringResource(R.string.s_line_spacing), stringResource(R.string.s_2f).format(prefs.lineHeight)) { KSlider(prefs.lineHeight.toFloat(), { onChange(prefs.copy(lineHeight = it.toDouble())) }, 1.0f..2.2f) }
-    KControl(stringResource(R.string.s_paragraph_spacing), stringResource(R.string.s_1f).format(prefs.paragraphSpacing)) { KSlider(prefs.paragraphSpacing.toFloat(), { onChange(prefs.copy(paragraphSpacing = it.toDouble())) }, 0f..2f) }
-    KControl(stringResource(R.string.s_margins), stringResource(R.string.s_1f).format(prefs.margins)) { KSlider(prefs.margins.toFloat(), { onChange(prefs.copy(margins = it.toDouble())) }, 0.5f..2.5f) }
-    KControl(stringResource(R.string.s_warm_light), stringResource(R.string.value_percent, (prefs.warmth * 100).toInt())) { KSlider(prefs.warmth, { onChange(prefs.copy(warmth = it)) }, accent = K.amber) }
-    KControl(stringResource(R.string.s_brightness_this_app_only), if (prefs.brightness < 0) stringResource(R.string.s_system) else stringResource(R.string.value_percent, (prefs.brightness * 100).toInt())) { KSlider(if (prefs.brightness < 0) 0.5f else prefs.brightness, { onChange(prefs.copy(brightness = it.coerceAtLeast(0.05f))) }, 0.05f..1f) }
+    KControl(stringResource(R.string.s_text_size), stringResource(R.string.value_percent, (prefs.fontScale * 100).toInt())) { KSlider(prefs.fontScale.toFloat(), { onChange(prefs.copy(fontScale = it.toDouble())) }, 0.7f..2.5f, step = 0.05f,
+            brush = Brush.horizontalGradient(listOf(K.dim.copy(alpha = 0.35f), K.txt))) }
+    KControl(stringResource(R.string.s_line_spacing), stringResource(R.string.s_2f).format(prefs.lineHeight)) { KSlider(prefs.lineHeight.toFloat(), { onChange(prefs.copy(lineHeight = it.toDouble())) }, 1.0f..2.2f, step = 0.05f) }
+    KControl(stringResource(R.string.s_paragraph_spacing), stringResource(R.string.s_1f).format(prefs.paragraphSpacing)) { KSlider(prefs.paragraphSpacing.toFloat(), { onChange(prefs.copy(paragraphSpacing = it.toDouble())) }, 0f..2f, step = 0.1f) }
+    KControl(stringResource(R.string.s_margins), stringResource(R.string.s_1f).format(prefs.margins)) { KSlider(prefs.margins.toFloat(), { onChange(prefs.copy(margins = it.toDouble())) }, 0.5f..2.5f, step = 0.1f) }
+    KControl(stringResource(R.string.s_warm_light), stringResource(R.string.value_percent, (prefs.warmth * 100).toInt())) { KSlider(prefs.warmth, { onChange(prefs.copy(warmth = it)) }, accent = K.amber, step = 0.05f,
+            brush = Brush.horizontalGradient(listOf(Color(0xFF6E90B4), K.amber))) }
+    KControl(stringResource(R.string.s_brightness_this_app_only), if (prefs.brightness < 0) stringResource(R.string.s_system) else stringResource(R.string.value_percent, (prefs.brightness * 100).toInt())) { KSlider(if (prefs.brightness < 0) 0.5f else prefs.brightness, { onChange(prefs.copy(brightness = it.coerceAtLeast(0.05f))) }, 0.05f..1f, step = 0.05f,
+            brush = Brush.horizontalGradient(listOf(Color.Black, Color(0xFFF2EDE4)))) }
     // The slider can only set an explicit level, so without this a book could never go back to following
     // the system brightness once the slider had been touched.
     if (prefs.brightness >= 0f) {

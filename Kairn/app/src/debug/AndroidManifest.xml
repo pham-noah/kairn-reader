@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    DEBUG ONLY. The glass lab is a measuring instrument, not a screen: it exists so a shader can be watched on a
+    real GPU before any of it is allowed near the library sheets. Nothing here is merged into a release build.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".lab.GlassLabActivity"
+            android:exported="true"
+            android:label="Glass lab"
+            android:theme="@style/Theme.Kairn">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
