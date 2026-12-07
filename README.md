@@ -3,14 +3,14 @@
 **An offline EPUB reader for Android.** Your library, your notes and your place stay on your phone.
 
 <p>
-<a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pham-noah/kairn-reader?style=flat-square&color=5FCBAA"></a>
-<img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-5FCBAA?style=flat-square">
-<img alt="413 tests, 0 failures" src="https://img.shields.io/badge/tests-413%20green-5FCBAA?style=flat-square">
-<img alt="Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-6E8489?style=flat-square">
-<img alt="No telemetry, no account, no Play Services" src="https://img.shields.io/badge/telemetry-none-6E8489?style=flat-square">
+<a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Latest release" src="docs/readme/badge-release.svg"></a>
+<img alt="Android 8.0 or newer" src="docs/readme/badge-android.svg">
+<img alt="413 tests, 0 failures" src="docs/readme/badge-tests.svg">
+<img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
+<img alt="No telemetry, no account, no Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Download Kairn 1.1.14 — signed APK, 6.3 MB" src="https://img.shields.io/badge/Kairn%201.1.14%20%C2%B7%20Android%20APK%20%C2%B7%206.3%20MB-5FCBAA?style=for-the-badge&labelColor=5FCBAA"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Download Kairn 1.1.14 — signed APK, 6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn reads the books you already own. No account, no subscription, nothing to import into: point it at a
 folder, or let it find the EPUBs already on your device. Android 8.0 or newer.
