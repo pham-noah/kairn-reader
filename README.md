@@ -2,10 +2,14 @@
 
 **An offline EPUB reader for Android.** Your library, your notes and your place stay on your phone.
 
+<p align="center">
+<b>English</b> · <a href="README.es.md">Español</a> · <a href="README.fi.md">Suomi</a> · <a href="README.ja.md">日本語</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Latest release" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 or newer" src="docs/readme/badge-android.svg">
-<img alt="413 tests, 0 failures" src="docs/readme/badge-tests.svg">
+<img alt="415 tests, 0 failures" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="No telemetry, no account, no Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
@@ -17,16 +21,18 @@ folder, or let it find the EPUBs already on your device. Android 8.0 or newer.
 
 | **Your books stay yours** | **Read aloud, properly** | **Built to be checked** |
 | --- | --- | --- |
-| Books are identified by their content, so renaming or moving a file keeps every highlight and your place in it. Positions, notes and settings are plain files in the app's folder, one per book — nothing to export, because nothing is hidden. | The phone's own text-to-speech reads from where you are into the next chapter, gives each name in a chapter its own voice, marks the sentence it is speaking and keeps reading with the screen locked. 0.6× to 2.0×, per book. | 413 tests run on every change, the instrumented suite runs on a real device, and [SPEC_STATUS.md](SPEC_STATUS.md) records what was measured, on what, and when — including the numbers that went the wrong way. |
+| Books are identified by their content, so renaming or moving a file keeps every highlight and your place in it. Positions, notes and settings are plain files in the app's folder, one per book — nothing to export, because nothing is hidden. | The phone's own text-to-speech reads from where you are into the next chapter, gives each name in a chapter its own voice, marks the sentence it is speaking and keeps reading with the screen locked. 0.6× to 2.0×, per book. | 415 tests run on every change, the instrumented suite runs on a real device, and [SPEC_STATUS.md](SPEC_STATUS.md) records what was measured, on what, and when — including the numbers that went the wrong way. |
 
 <p align="center">
-<img src="docs/readme/library.png" width="40%" alt="The library on a dark theme: a Library header, filter chips for All, Want, Reading and Finished, a Continue reading shelf showing Pride and Prejudice at 6%, and a three-across grid of covers with a books-and-sort bar underneath.">
-<img src="docs/readme/reader.png" width="40%" alt="The reader showing Pride and Prejudice in black on true black: the chapter text filling the page, and a foot bar with the book's name, 8 h 32 min left, a progress slider and the More and Read aloud buttons.">
+<img src="docs/readme/library.png" width="29%" alt="The library on a dark theme: a Library header, filter chips for All, Want, Reading and Finished, a Continue reading shelf showing Pride and Prejudice at 6%, and a three-across grid of covers with a books-and-sort bar underneath.">
+<img src="docs/readme/reader.png" width="29%" alt="The reader showing Pride and Prejudice in black on true black: the chapter text filling the page, and a foot bar with the book's name, 8 h 32 min left, a progress slider and the More and Read aloud buttons.">
+<img src="docs/readme/library-ja.png" width="29%" alt="The same library with the app set to Japanese: the header reads ライブラリ, the chips 読みたい 0, 読書中 1 and 読了 1, the shelf heading 最近読んだ順, and each cover carries its progress as 10%読了 and 42%読了; the book titles stay in their own languages.">
 </p>
 
-<p align="center"><sub><b>Left:</b> the library, dark theme. <b>Right:</b> reading on the true-black page tone — the bar at the foot
-shows the time left at your own reading speed, not a page count. Both are screenshots of the app, taken on the
-emulator the tests run on.</sub></p>
+<p align="center"><sub><b>Left:</b> the library, dark theme. <b>Middle:</b> reading on the true-black page tone — the bar at the foot
+shows the time left at your own reading speed, not a page count. <b>Right:</b> the same shelf with the app in Japanese,
+one of the six languages it ships in: English, Español, Suomi, 日本語, Tiếng Việt, 简体中文. All three are screenshots of
+the app, drawn on the emulator the tests run on.</sub></p>
 
 ## What it does
 
@@ -175,11 +181,11 @@ caches: each one is rebuildable from the book itself, which is why a corrupt one
 the wrapper accepts, so no one has to guess), `check_translations.py` enforces key parity, format arguments and
 plural categories, `round.sh` and `maestro.sh` drive the app on a device.
 
-**The tests, today:** 413 tests in 46 classes, 0 failures — 365 of them run by default and 48 screenshot scenes
+**The tests, today:** 415 tests in 46 classes, 0 failures — 365 of them run by default and 50 screenshot scenes
 stay skipped unless `KAIRN_SHOTS=1` asks for them. That run is `tools/gate.sh quick`, 2026-12-08, on the tree
 that shipped 1.1.14.
 
-    python3 tools/gate.sh quick     # the JVM suite (413 tests)
+    python3 tools/gate.sh quick     # the JVM suite (415 tests)
     python3 tools/gate.sh device    # the instrumented suite, on a phone or emulator
     python3 tools/gate.sh full      # tests + lint + assemble
     python3 tools/gate.sh fast      # compile only, when you just want to know it builds
