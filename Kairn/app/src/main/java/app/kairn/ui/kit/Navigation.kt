@@ -28,7 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kairn.R
@@ -69,6 +72,11 @@ fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit, modifier: Modifier = Modifi
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = if (glass) 6.dp else 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tab.entries.forEach { t ->
                     val on = t == selected
+                    val name = stringResource(t.label)
+                    // Past 1.75x there is no room left for the word: "Collections" fills its whole third of the
+                    // bar and the three labels run together. The type scale belongs to the reader, so the bar
+                    // gives way instead - the icon keeps the tab and carries the name for a screen reader.
+                    val captioned = LocalDensity.current.fontScale < 1.75f
                     // 160 ms on the selection: the pill and the tint travel together, so a tab change reads as
                     // one movement rather than a colour swap and a jump.
                     // 80 ms, not 160: the pill has to arrive with the screen, and the screen now takes 85.
@@ -108,11 +116,17 @@ fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit, modifier: Modifier = Modifi
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(t.icon, null, tint = ink, modifier = Modifier.size(22.dp))
+                            Icon(t.icon, if (captioned) null else name, tint = ink, modifier = Modifier.size(22.dp))
                         }
                         // Nav label contrast on the glass panel: K.mut is 6.56:1. Nothing smaller or dimmer
                         // goes on the primary navigation.
-                        Text(stringResource(t.label), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                        // One line, ellipsised: at 2x type "Collections" wrapped inside a weighted third of the
+                        // bar and the label broke out of its tab. The icon is the tab; the word is a caption, and
+                        // a caption does not wrap a navigation bar.
+                        if (captioned) Text(
+                            name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }

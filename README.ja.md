@@ -14,7 +14,7 @@
 <img alt="テレメトリなし、アカウントなし、Play Services なし" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Kairn 1.1.14 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Kairn 1.2.0 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn は、すでに手元にある本を読みます。アカウントも、サブスクリプションも、取り込む作業もありません。フォルダを
 指定するか、端末にすでにある EPUB を見つけさせてください。Android 8.0 以降。
@@ -114,8 +114,8 @@ EPUB を開くとき遅いのは、ページの始まりがどこかを割り出
 
 ## インストール
 
-**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk)** —
-6.3 MB、バージョン 1.1.14、Android 8.0 以降。
+**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
+6.3 MB、バージョン 1.2.0、Android 8.0 以降。
 
 タップ 3 回。端末でリンクを開き、ブラウザからのインストールを一度だけ許可し、インストールします。どのリリースも
 同じ専用鍵で署名されているので、前のものの上にインストールでき、ライブラリも読んでいた場所も設定も残ります。
@@ -177,7 +177,7 @@ JDK に向けるので、誰も推測しなくて済みます）、`check_transl
 強制し、`round.sh` と `maestro.sh` は端末でアプリを動かします。
 
 **今日のテスト:** 46 クラス 415 件、失敗 0 件 — 365 件が既定で走り、50 のスクリーンショット場面は `KAIRN_SHOTS=1`
-が求めない限り飛ばされます。その実行は `tools/gate.sh quick`、2026-12-08、1.1.14 を出したツリーでのものです。
+が求めない限り飛ばされます。その実行は `tools/gate.sh quick`、2026-12-08、1.2.0 を出したツリーでのものです。
 
     python3 tools/gate.sh quick     # JVM のスイート（415 件）
     python3 tools/gate.sh device    # 実機スイート、端末またはエミュレータで
@@ -199,7 +199,7 @@ JDK に向けるので、誰も推測しなくて済みます）、`check_transl
 
 ## 現状
 
-若く、ひとりの仕事で、使えるくらい良くなった時点で出してきました。1.1.14 が現在のリリースで、これまでのリリースは
+若く、ひとりの仕事で、使えるくらい良くなった時点で出してきました。1.2.0 が現在のリリースで、これまでのリリースは
 すべて本物です — 署名され、前のものの上にインストールされ、メモに何が変わったかが書かれています。ストアのアプリ
 ではなく、F-Droid にもまだ入っておらず、翻訳はネイティブ読者を求めています。それが正直な限界です。
 

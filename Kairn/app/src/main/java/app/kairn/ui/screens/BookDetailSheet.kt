@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import app.kairn.data.annotationsMarkdown
 import app.kairn.ui.kit.KButton
 import app.kairn.ui.kit.KButtonStyle
 import app.kairn.ui.kit.KCover
+import app.kairn.ui.kit.KConfirm
 import app.kairn.ui.kit.KSheet
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.K
@@ -146,15 +148,12 @@ fun BookDetailBody(
     )
 
     if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.s_remove_from_library)) },
-            text = { Text(stringResource(R.string.s_removed_the_file_itself_was_not_touched)) },
-            confirmButton = {
-                TextButton({ confirmRemove = false; onRemove() }) { Text(stringResource(R.string.s_remove), color = K.danger) }
-            },
-            dismissButton = { TextButton({ confirmRemove = false }) { Text(stringResource(R.string.s_cancel)) } },
-            containerColor = K.surf2,
+        KConfirm(
+            title = stringResource(R.string.s_remove_from_library),
+            body = stringResource(R.string.s_remove_from_library_body),
+            confirm = stringResource(R.string.s_remove),
+            onConfirm = { confirmRemove = false; onRemove() },
+            onDismiss = { confirmRemove = false },
         )
     }
 }
@@ -178,6 +177,15 @@ internal fun BookDetailContent(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    // At 1x the primary button closes the sheet. At 2x the blurb and the facts push it a screen down, so the one
+    // obvious thing to do in this sheet has to be scrolled for; past 1.5x it comes straight after the title.
+    val big = LocalDensity.current.fontScale >= 1.5f
+    val readButton: @Composable (Modifier) -> Unit = { m ->
+        KButton(
+            if (book.progress > 0f) stringResource(R.string.continue_reading) else stringResource(R.string.s_start_reading),
+            onOpen, modifier = m,
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // No strip on the cover here: the bar and its percentage are 16dp below it, and two meters for one
         // number is the kind of duplication that makes a sheet look unconsidered.
@@ -197,6 +205,15 @@ internal fun BookDetailContent(
         }
     }
 
+    // A book whose file is gone says so before its buttons: the "!" on the grid cover was the only warning, and
+    // this sheet used to describe the book in full without ever mentioning that it could not be opened.
+    if (book.missing || book.broken) Text(
+        stringResource(if (book.missing) R.string.s_list_file_missing else R.string.s_list_broken),
+        style = KType.small.copy(color = K.amber, fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    if (big) Box(Modifier.padding(top = 14.dp)) { readButton(Modifier) }
+
     // What is left: a hairline plus the same numbers the shelf shows, from the book's own word count.
     val progressText = progressLine(book, wpm)
     if (progressText != null) {
@@ -214,14 +231,19 @@ internal fun BookDetailContent(
     // A book with no blurb used to get a line saying so. Absence is the message: the sheet already shows a
     // cover, an author, a progress bar and four buttons, and none of them needed that sentence underneath.
     val description = book.desc?.takeIf { it.isNotBlank() }
+    // Measured, not counted. Four lines hold a different number of characters on every screen and at every type
+    // size, so the old 220-character test offered the link only for blurbs well past the point of being cut: a
+    // 195-character description ended mid-sentence with nothing to tap.
+    var clamped by remember(book.id, description, expanded) { mutableStateOf(false) }
     if (description != null) Text(
         description,
         style = KType.body.copy(color = K.txt),
         maxLines = if (expanded) Int.MAX_VALUE else 4,
         overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!expanded) clamped = it.hasVisualOverflow },
         modifier = Modifier.padding(top = 14.dp),
     )
-    if (description != null && description.length > 220) {
+    if (description != null && (expanded || clamped)) {
         Text(
             if (expanded) stringResource(R.string.s_less) else stringResource(R.string.s_more),
             style = KType.small.copy(color = A.accent, fontWeight = FontWeight.SemiBold),
@@ -242,10 +264,7 @@ internal fun BookDetailContent(
     }
 
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        KButton(
-            if (book.progress > 0f) stringResource(R.string.continue_reading) else stringResource(R.string.s_start_reading),
-            onOpen,
-        )
+        if (!big) readButton(Modifier)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Equal halves, not intrinsics: "Mark as finished" plus "Edit details" wanted more width than the
             // sheet has, and the second label broke over three lines inside a 60dp box.
@@ -270,13 +289,20 @@ internal fun BookDetailContent(
 /** One label and its value, or a dim dash: a row that vanishes for a missing publisher reads as a bug. */
 @Composable
 private fun InfoLine(label: String, value: String?) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = KType.small.copy(color = K.dim), modifier = Modifier.width(104.dp))
-        Text(
-            value ?: stringResource(R.string.s_not_listed),
-            style = KType.small.copy(color = if (value == null) K.dim else K.txt),
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+    // A fixed 104dp gutter holds "Publisher" at 1x and breaks it mid-word at 2x ("Publishe / r") while the value
+    // collides with the fragment. Past 1.5x the value drops under its label, the way every other list does.
+    val text = value ?: stringResource(R.string.s_not_listed)
+    val tone = if (value == null) K.dim else K.txt
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            Text(label, style = KType.small.copy(color = K.dim))
+            Text(text, style = KType.small.copy(color = tone), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = KType.small.copy(color = K.dim), modifier = Modifier.width(104.dp))
+            Text(text, style = KType.small.copy(color = tone), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

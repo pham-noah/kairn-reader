@@ -388,10 +388,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
 
     override fun onPause() {
         super.onPause()
-        // Reading aloud continues in the background behind a foreground service; everything else stops here.
-        // A paused chapter keeps the service too: the lock screen is the only way back into it from here, and a
-        // notification that vanishes on pause cannot offer a Resume.
-        if (ui.speech.on) SpeechService.start(this) else SpeechService.stop(this)
+        // Everything except the voice stops here; the foreground service is onStop's business, below.
         if (!ui.speech.on) { ui.speech.on = false; ui.speech.starting = false; ui.speech.paused = false }
         speech.clearFollow()
         autoScroll.stop()
@@ -401,6 +398,23 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         nav?.currentLocator?.value?.let(::savePosition)
         commitSession()
     }
+    /**
+     * The foreground service belongs to reading that is out of sight, and this - not [onPause] - is the moment
+     * the page actually leaves the screen: home, the lock screen, another app.
+     *
+     * It cannot be onPause. onPause also runs when a dialog of our own opens over the reader - the notification
+     * permission ask on the first play is the one that always does - and the reader is still looking at the book
+     * then. Starting the service there would put an unearned "reading aloud" notification in the shade and start
+     * the service for a page that never left. The device test for this handoff caught exactly that.
+     *
+     * A chapter still speaking keeps the service: the lock screen is the only way back into it from here, and a
+     * notification that vanishes on pause cannot offer a Resume.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (ui.speech.on) SpeechService.start(this) else SpeechService.stop(this)
+    }
+
     override fun onDestroy() {
         closeSearch(); speech.shutdown(); pub?.close()
         SpeechService.onStop = null

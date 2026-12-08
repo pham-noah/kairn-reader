@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import app.kairn.ui.kit.pressFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -150,6 +151,9 @@ private fun GridBookCell(b: Book, store: Store, actions: LibActions, selected: B
     val held by cellInteraction.collectIsPressedAsState()
     Column(
         Modifier.pressFeedback(cellInteraction, pressedScale = 0.96f)
+            // Merged, because a cell is one thing: to a screen reader it was four nodes, and the one carrying the
+            // tap and the long press had no name at all - the title and author were siblings of it, not children.
+            .semantics(mergeDescendants = true) {}
             .combinedClickable(interactionSource = cellInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }),
     ) {
         Box {
@@ -191,7 +195,7 @@ private fun GridBookCell(b: Book, store: Store, actions: LibActions, selected: B
 private fun ListBookRow(b: Book, store: Store, actions: LibActions, selected: Boolean) {
     val rowInteraction = remember { MutableInteractionSource() }
     val held by rowInteraction.collectIsPressedAsState()
-    Row(Modifier.fillMaxWidth().combinedClickable(interactionSource = rowInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.combinedClickable(interactionSource = rowInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selected) PickMark()
         KCover(b, store.thumbFile(b.id).path, Modifier.width(46.dp), compact = true, fallbackPath = store.coverFile(b.id).path, pressed = held)
         Column(Modifier.weight(1f)) {
@@ -290,6 +294,9 @@ fun LibraryScreen(
     var bulkTo by remember { mutableStateOf(false) }
     var bulkTag by remember { mutableStateOf(false) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
+    // One question, asked by the screen instead of by a sheet: the row that removes a book exists in two sheets
+    // (lensed and frost), and it asked in one of them and not in the other.
+    var confirmRemove by remember { mutableStateOf<Book?>(null) }
     val shelves by store.settings.collectAsStateWithLifecycle()
     val knownCols = remember(books, shelves.shelves) { knownCollections(books, shelves.shelves) }
     // Tags, the same way: every tag a book carries plus any created but not yet applied.
@@ -517,7 +524,7 @@ fun LibraryScreen(
             }
             }
         }
-        if (recent.isNotEmpty() && !filtering) ContinueShelf(recent, store, onOpen)
+        if (recent.isNotEmpty() && !filtering) ContinueShelf(recent, store, actions_)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp, start = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // weight(1f): with the two icon buttons now on this row the count and the sort label ran together
             // into "3 books Recently read".
@@ -610,6 +617,8 @@ fun LibraryScreen(
         statsOpen -> stringResource(R.string.s_your_reading)
         else -> null
     }
+    // The author under the title: two editions of one book used to open the same sheet with the same word on top.
+    val sheetSubtitle: String? = openActions?.author?.takeIf { it.isNotBlank() }
     val dismissSheet: () -> Unit = {
         when {
             problem != null -> problem = null
@@ -648,11 +657,14 @@ fun LibraryScreen(
                 onEdit = { editing = openActions; actions = null },
                 onQuickAdd = { quickAdd = openActions; actions = null },
                 onSelect = { selecting = true; picked = setOf(openActions.id); actions = null },
+                onProblem = { problem = openActions; actions = null },
                 onToggleStatus = {
                     store.update(openActions.id) { it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED) }
                     actions = null
                 },
-                onRemove = { store.remove(openActions.id); actions = null; toast.show(removedToast) },
+                // Asked, not done. This row sat a thumb's width from "Details" and deleted the record, the
+                // cover and the cached positions on one tap, while the same removal in Details asked first.
+                onRemove = { confirmRemove = openActions },
             )
         })
         openEdit != null -> ({ EditBookContent(openEdit, store) { editing = null } })
@@ -678,9 +690,24 @@ fun LibraryScreen(
         statsOpen -> ({ StatsContent(stats, finishedCount, cfg.dailyGoal) { g -> store.saveSettings { it.copy(dailyGoal = g) } } })
         else -> null
     }
+    confirmRemove?.let { b ->
+        KConfirm(
+            title = stringResource(R.string.s_remove_from_library),
+            body = stringResource(R.string.s_remove_from_library_body),
+            confirm = stringResource(R.string.s_remove),
+            onConfirm = {
+                confirmRemove = null
+                actions = null; details = null; problem = null
+                store.remove(b.id)
+                toast.show(removedToast)
+            },
+            onDismiss = { confirmRemove = null },
+        )
+    }
     LensedSheetHost(
         flow = cfg.glassFlow,
         title = sheetTitle,
+        subtitle = sheetSubtitle,
         onDismiss = dismissSheet,
         sheet = sheetSlot,
     ) {
@@ -781,29 +808,31 @@ fun LibraryScreen(
     }
     actions?.let { b ->
         KSheet({ actions = null }, b.title) {
-            KAction(stringResource(R.string.s_details), Icons.Default.Info, { details = b; actions = null }, divider = false)
+            if (b.missing || b.broken) KAction(
+                stringResource(if (b.missing) R.string.s_list_file_missing else R.string.s_list_broken),
+                Icons.Default.Warning, { problem = b; actions = null }, divider = false,
+            )
+            KAction(stringResource(R.string.s_details), Icons.Default.Info, { details = b; actions = null }, divider = b.missing || b.broken)
             KAction(stringResource(R.string.s_edit_details_collections_and_tags), Icons.Default.Edit, { editing = b; actions = null })
             // One tap to file a book, instead of entering selection mode for a single book.
             KAction(stringResource(R.string.s_add_to_a_collection), Icons.Default.BookmarkAdd, { quickAdd = b; actions = null })
             KAction(stringResource(R.string.s_select_several_books), Icons.Default.LibraryAdd, { selecting = true; picked = setOf(b.id); actions = null })
             KAction(if (b.status == Status.FINISHED) stringResource(R.string.s_mark_as_reading) else stringResource(R.string.s_mark_as_finished), Icons.Default.CheckCircle,
                 { store.update(b.id) { it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED) }; actions = null })
-            KAction(stringResource(R.string.s_remove_from_library), Icons.Default.Delete, { store.remove(b.id); actions = null; toast.show(removedToast) }, danger = true)
+            KAction(stringResource(R.string.s_remove_from_library), Icons.Default.Delete, { confirmRemove = b }, danger = true)
         }
     }
     if (confirmBulkRemove) {
         val n = picked.size
-        AlertDialog(
-            onDismissRequest = { confirmBulkRemove = false },
-            title = { Text(stringResource(R.string.s_remove_from_library)) },
-            text = { Text(pluralStringResource(R.plurals.books_removed, n, n)) },
-            confirmButton = {
-                TextButton({ picked.forEach { id -> store.remove(id) }; confirmBulkRemove = false; selecting = false; picked = emptySet(); toast.show(removedToast) }) {
-                    Text(stringResource(R.string.s_remove), color = K.danger)
-                }
+        KConfirm(
+            title = stringResource(R.string.s_remove_from_library),
+            body = pluralStringResource(R.plurals.books_removed, n, n),
+            confirm = stringResource(R.string.s_remove),
+            onConfirm = {
+                picked.forEach { id -> store.remove(id) }
+                confirmBulkRemove = false; selecting = false; picked = emptySet(); toast.show(removedToast)
             },
-            dismissButton = { TextButton({ confirmBulkRemove = false }) { Text(stringResource(R.string.s_cancel)) } },
-            containerColor = K.surf2,
+            onDismiss = { confirmBulkRemove = false },
         )
     }
     if (bulkTo) KSheet({ bulkTo = false }, stringResource(R.string.s_add_to_collection)) {
@@ -871,7 +900,8 @@ private fun NoMatches(onClear: () -> Unit) =
 
 /** The last few books read, newest first, with the same progress hairline the grid cells carry. */
 @Composable
-private fun ContinueShelf(list: List<Book>, store: Store, onOpen: (Book) -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun ContinueShelf(list: List<Book>, store: Store, actions: LibActions) {
     Column(Modifier.padding(top = 18.dp)) {
         Text(
             stringResource(R.string.continue_reading),
@@ -885,7 +915,9 @@ private fun ContinueShelf(list: List<Book>, store: Store, onOpen: (Book) -> Unit
                 val cardInteraction = remember { MutableInteractionSource() }
                 Column(
                     Modifier.width(94.dp).pressFeedback(cardInteraction, pressedScale = 0.96f)
-                        .clickable(interactionSource = cardInteraction, indication = LocalIndication.current) { onOpen(b) },
+                        // The biggest cover on the screen was the one with no long press: the sheet was a gesture
+                        // away on every book in the grid and not on the one the shelf puts first.
+                        .combinedClickable(interactionSource = cardInteraction, indication = LocalIndication.current, onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) }),
                 ) {
                     KCover(b, store.thumbFile(b.id).path, Modifier.fillMaxWidth(), showBadge = false, fallbackPath = store.coverFile(b.id).path)
                     // A fixed two-line title box: without it a one-line title pulls its progress bar up and the
@@ -930,8 +962,17 @@ private fun BookActionsBody(
     b: Book,
     onDetails: () -> Unit, onEdit: () -> Unit, onQuickAdd: () -> Unit,
     onSelect: () -> Unit, onToggleStatus: () -> Unit, onRemove: () -> Unit,
+    /** Opens the keep-or-remove sheet; null when the caller has no such sheet to open. */
+    onProblem: (() -> Unit)? = null,
 ) {
-    KAction(stringResource(R.string.s_details), Icons.Default.Info, onDetails, divider = false)
+    // A book whose file is gone says so here, and the row opens the sheet that offers to keep it or let it go.
+    // The warning was a small "!" on the cover, and the cover opened the book rather than the warning.
+    val warn = onProblem != null && (b.missing || b.broken)
+    if (warn) KAction(
+        stringResource(if (b.missing) R.string.s_list_file_missing else R.string.s_list_broken),
+        Icons.Default.Warning, onProblem!!, divider = false,
+    )
+    KAction(stringResource(R.string.s_details), Icons.Default.Info, onDetails, divider = warn)
     KAction(stringResource(R.string.s_edit_details_collections_and_tags), Icons.Default.Edit, onEdit)
     // One tap to file a book, instead of entering selection mode for a single book.
     KAction(stringResource(R.string.s_add_to_a_collection), Icons.Default.BookmarkAdd, onQuickAdd)

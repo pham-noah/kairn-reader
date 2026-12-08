@@ -14,7 +14,7 @@
 <img alt="无遥测、无账号、不依赖 Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="下载 Kairn 1.1.14 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="下载 Kairn 1.2.0 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也没有任何要导入的东西：指给它一个文件夹，或者让它自己找你
 手机里已有的 EPUB。Android 8.0 及以上。
@@ -106,8 +106,8 @@ Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也�
 
 ## 安装
 
-**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk)** ——
-6.3 MB，版本 1.1.14，Android 8.0 及以上。
+**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** ——
+6.3 MB，版本 1.2.0，Android 8.0 及以上。
 
 三步：在手机上打开链接，允许一次来自浏览器的安装，然后安装。每个版本都用同一把专用密钥签名，所以它能装在上一
 个版本之上，你的书架、阅读位置和设置都会保留。
@@ -163,7 +163,7 @@ Toolkit 3.0.0——没有专有依赖，没有 Play Services。书放在读者�
 `check_translations.py` 强制键的一致性、格式参数和复数类别，`round.sh` 与 `maestro.sh` 在设备上驱动应用。
 
 **今天的测试：** 46 个类、415 项测试、0 失败——其中 365 项默认运行，50 个截图场景除非 `KAIRN_SHOTS=1` 否则跳过。
-那次运行是 `tools/gate.sh quick`，2026-12-08，跑在发布了 1.1.14 的那棵树上。
+那次运行是 `tools/gate.sh quick`，2026-12-08，跑在发布了 1.2.0 的那棵树上。
 
     python3 tools/gate.sh quick     # JVM 测试套件（415 项）
     python3 tools/gate.sh device    # 仪器化套件，在手机或模拟器上
@@ -185,7 +185,7 @@ Toolkit 3.0.0——没有专有依赖，没有 Play Services。书放在读者�
 
 ## 现状
 
-年轻，一个人的活，做到够用就发布：1.1.14 是当前版本，到目前为止每个版本都是真的——签了名，装在上一个版本之上，
+年轻，一个人的活，做到够用就发布：1.2.0 是当前版本，到目前为止每个版本都是真的——签了名，装在上一个版本之上，
 更新说明里写清了改了什么。它不是商店里的应用，还没进 F-Droid，翻译还在等母语读者。这些就是诚实的边界。
 
 ## 致谢

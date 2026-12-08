@@ -526,4 +526,5 @@
     <string name="s_liquid">Nestemäinen</string>
     <string name="s_glass_flow">Virtaus</string>
     <string name="s_still">Paikallaan</string>
+    <string name="s_remove_from_library_body">Kirja poistuu kirjastosta. Tiedostoon ei kosketa.</string>
 </resources>

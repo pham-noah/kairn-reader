@@ -31,9 +31,17 @@ class LibraryScreenTest {
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun store(): Store {
+    /**
+     * [still] turns the liquid lens off before the screen is drawn. In the liquid style a sheet up keeps a frame
+     * clock ticking (see the loop's own note in Lens.kt), and a loop that never ends is a composition that never
+     * reports itself idle: every assertion after a sheet opens waits on a clock that will not stop, and the test
+     * dies on ComposeNotIdleException with nothing wrong on screen. Still glass draws the same pane, rim and rows,
+     * once. It is set through the settings the screen already reads, so nothing in the screen knows about tests.
+     */
+    private fun store(still: Boolean = false): Store {
         val store = Store.forTesting(File(ctx.cacheDir, "lib-${System.nanoTime()}"))
         runBlocking { store.load() }          // the load gate: without it the screen shows the placeholder
+        if (still) store.saveSettings { it.copy(glassFlow = 0f) }
         return store
     }
 
@@ -87,7 +95,9 @@ class LibraryScreenTest {
 
     @Test
     fun the_selection_bar_can_finish_the_books_you_picked() {
-        val store = store()
+        // Still glass: this test is about the bar's action, and the liquid lens would keep Compose busy for as
+        // long as the sheet is up - see store(still = true).
+        val store = store(still = true)
         store.put(Book("s1", "Pick Me", "", "content://example/s.epub"))
         screen(store)
         compose.onNodeWithText("Pick Me").performTouchInput { longClick() }        // opens the action sheet

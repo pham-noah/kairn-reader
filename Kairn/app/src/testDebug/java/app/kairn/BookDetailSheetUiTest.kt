@@ -46,10 +46,11 @@ class BookDetailSheetUiTest {
         onExport: () -> Unit = {},
         onRemove: () -> Unit = {},
         size: Long = 0L,
+        startExpanded: Boolean = false,
     ) {
         compose.setContent {
             KairnTheme {
-                var expanded by remember { mutableStateOf(false) }
+                var expanded by remember { mutableStateOf(startExpanded) }
                 // Follow the store, as the sheet itself does: a button that writes must move the label.
                 val books by store.books.collectAsStateWithLifecycle()
                 val live = books.firstOrNull { it.id == book.id } ?: book
@@ -98,7 +99,9 @@ class BookDetailSheetUiTest {
         compose.onNodeWithText(ctx.getString(R.string.s_start_reading)).assertExists()
     }
 
-    @Test fun the_description_is_drawn_and_can_be_expanded() {
+    @Test fun the_description_is_drawn_whole_even_when_the_pane_clamps_it() {
+        // The pane draws four lines and ellipsises; the node still carries the whole blurb, which is what the
+        // expanded state and a screen reader both read.
         val store = newStore()
         val book = Book(id = "g3", title = "Long", author = "A", uri = "file:///l.epub",
             desc = "A city in crisis. ".repeat(20), publisher = "Gollancz", language = "en")
@@ -107,9 +110,22 @@ class BookDetailSheetUiTest {
         compose.onNodeWithText("A city in crisis. ".repeat(20).trim(), substring = true).assertExists()
         compose.onNodeWithText("Gollancz").assertExists()
         compose.onNodeWithText("en").assertExists()
-        compose.onNodeWithText("More").performClick()
-        compose.waitForIdle()
+    }
+
+    @Test fun an_open_description_offers_the_way_back() {
+        // Whether the link appears at all is a measurement - it is drawn when the text is actually cut off, and
+        // Robolectric's shadow text engine reports every string as fitting no matter how long it is, so the JVM
+        // cannot drive that half (it is checked on a device). What it can drive is the other half: the link that
+        // a reader taps to put the blurb away again.
+        val store = newStore()
+        val book = Book(id = "g3b", title = "Long", author = "A", uri = "file:///l.epub",
+            desc = "A city in crisis. ".repeat(20), publisher = "Gollancz", language = "en")
+        store.put(book)
+        draw(store, book, startExpanded = true)
         compose.onNodeWithText("Less").assertExists()
+        compose.onNodeWithText("Less").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Less").assertDoesNotExist()
     }
 
     @Test fun mark_as_finished_reaches_the_store_and_flips_the_button() {

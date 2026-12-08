@@ -2,6 +2,7 @@ package app.kairn.ui.kit
 
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
@@ -59,8 +60,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.Glass
+import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
 import androidx.activity.compose.BackHandler
 import androidx.annotation.VisibleForTesting
@@ -254,6 +257,8 @@ fun LensedSheetHost(
     sheet: (@Composable ColumnScope.() -> Unit)?,
     onDismiss: () -> Unit,
     title: String? = null,
+    /** One dim line under the title: the author, so two editions of one book are not the same sheet. */
+    subtitle: String? = null,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -319,7 +324,12 @@ fun LensedSheetHost(
         // going through close(), and progress used to stay at 1: the pane was gone but the lens kept its
         // render effect on the whole screen, so the app came back as a frozen blur. Reset it here, and the
         // effect's own guard below ignores a null sheet as a second line of defence.
-        else progress.snapTo(0f)
+        else {
+            progress.snapTo(0f)
+            // The frame budget starts clean for the next sheet: a hitch in one sheet used to keep every sheet
+            // after it in low quality until the screen was recreated.
+            lowQ = false
+        }
     }
 
     // One tick per frame while a sheet is up: the effect is rebuilt in the layer below, and the rim ripple
@@ -336,11 +346,15 @@ fun LensedSheetHost(
         // only - flipping between the two every second would read as flicker, and a dropped frame is not an
         // emergency once it has been answered.
         var avgMs = 16.7f
+        // The opening frames pay for the shader's first compile, the window's first draw and the sheet's own
+        // animation at once, and on a cold start they are late on any phone. Measured, they latched the whole
+        // sheet into low quality over a hitch that was not the sheet's cost.
+        var warmup = 8
         while (true) withFrameNanos { now ->
             frame = now
             if (last != 0L) avgMs += ((now - last) / 1_000_000f - avgMs) * 0.05f
             last = now
-            if (!lowQ && avgMs > 19f) lowQ = true
+            if (warmup > 0) warmup-- else if (!lowQ && avgMs > 19f) lowQ = true
         }
     }
 
@@ -354,7 +368,9 @@ fun LensedSheetHost(
                 // The settle: a short damped flash timed from the last frame the pane actually moved, so a sheet
                 // that lands flashes its rim once and goes quiet. Zero whenever nothing has moved.
                 val sinceMove = (t - moveAt).coerceAtLeast(0L) / 1_000_000_000.0
-                val flash = (movePeak * exp(-sinceMove / 0.16) * cos(sinceMove * 34.5)).toFloat().coerceIn(0f, 1f)
+                // Still glass has no frame clock - the loop above only runs for Liquid - so `t` stays 0 and the
+                // settle flash would sit at full strength for as long as the sheet is up. No motion, no glint.
+                val flash = if (flowing) (movePeak * exp(-sinceMove / 0.16) * cos(sinceMove * 34.5)).toFloat().coerceIn(0f, 1f) else 0f
                 renderEffect = if (
                     sheet != null && shader != null && r != null && progress.value > 0.001f && r.height > 0f &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -387,7 +403,10 @@ fun LensedSheetHost(
                             },
                             onVerticalDrag = { _, dy -> scope.launch { progress.snapTo((progress.value - dy / heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)) } },
                         )
-                    },
+                    }
+                    // A tap on the page behind the sheet puts it away, which is the first thing a hand tries on
+                    // a sheet it did not mean to open - and the drag above only ever answered a downward swipe.
+                    .pointerInput(Unit) { detectTapGestures { close() } },
             )
             Column(
                 Modifier
@@ -420,8 +439,12 @@ fun LensedSheetHost(
                             onVerticalDrag = { _, dy -> scope.launch { progress.snapTo((progress.value - dy / heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)) } },
                         )
                     }
-                    .padding(horizontal = Dim.screenPad.dp).padding(bottom = 22.dp)
+                    // The cap comes before the paddings, not after them. Inside them it capped only the content:
+                    // the 22dp bottom pad and the navigation inset rode on top of it, so the pane drew past the
+                    // status bar by exactly that much - measured 26px higher at 2x type than at 1x, and a
+                    // 3-button bar would put the grabber under the clock.
                     .heightIn(max = with(density) { maxSheetPx.toDp() })
+                    .padding(horizontal = Dim.screenPad.dp).padding(bottom = 22.dp)
                     .navigationBarsPadding().imePadding(),
             ) {
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
@@ -429,7 +452,11 @@ fun LensedSheetHost(
                     // path used to draw two different pills, so switching phones changed the sheet's handle.
                     SheetGrabber()
                 }
-                if (title != null) Text(title, style = KType.h2, modifier = Modifier.padding(bottom = 12.dp))
+                if (title != null) Text(title, style = KType.h2, modifier = Modifier.padding(bottom = if (subtitle == null) 12.dp else 2.dp))
+                if (subtitle != null) Text(
+                    subtitle, style = KType.small.copy(color = K.mut), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
                 // Only the body may scroll, and only when it has to: a Column that fits is measured as it was,
                 // so short sheets are unchanged to the pixel.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {

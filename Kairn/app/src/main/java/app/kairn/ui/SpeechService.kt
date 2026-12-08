@@ -153,6 +153,10 @@ class SpeechService : Service() {
         }
 
         fun stop(ctx: Context) {
+            // The record first. update() re-posts a changed notification only while the service is up, and
+            // leaving `running` true here let the publisher two lines below start the service again: Stop then
+            // left a "reading aloud" notification in the shade for a voice that had already stopped.
+            running = false
             runCatching { ctx.stopService(Intent(ctx, SpeechService::class.java)) }
         }
 

@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kairn.R
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.Glass
@@ -124,7 +126,38 @@ fun KAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-/** Toast: a light pill near the bottom that fades after a moment. It can carry one action (Undo), and it can
+/**
+ * The one question the app asks before something cannot be taken back.
+ *
+ * Material's AlertDialog brings Material's typography, so the only confirmation on a book used to arrive in
+ * Roboto in a Manrope app - and its body was the toast's own past-tense sentence ("Removed. The file itself was
+ * not touched.") printed under a question that had not been answered yet. Shape and wording live here now, so the
+ * three places that remove a book cannot drift apart again.
+ */
+@Composable
+fun KConfirm(
+    title: String,
+    body: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    danger: Boolean = true,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = KType.h2) },
+        text = { Text(body, style = KType.body.copy(color = K.mut)) },
+        confirmButton = {
+            TextButton({ onConfirm() }) { Text(confirm, style = KType.title, color = if (danger) K.danger else A.accent) }
+        },
+        dismissButton = { TextButton({ onDismiss() }) { Text(stringResource(R.string.s_cancel), style = KType.title, color = K.mut) } },
+        containerColor = K.surf2,
+        shape = RoundedCornerShape(22.dp),
+    )
+}
+
+/**
+ * Toast: a light pill near the bottom that fades after a moment. It can carry one action (Undo), and it can
  *  be swiped away — a pill over the page that ignores a swipe reads as a stuck one. */
 class ToastState {
     var message by mutableStateOf<String?>(null); private set

@@ -526,4 +526,5 @@
     <string name="s_liquid">Liquid</string>
     <string name="s_glass_flow">Flow</string>
     <string name="s_still">Still</string>
+    <string name="s_remove_from_library_body">The book leaves the library. The file itself is not touched.</string>
 </resources>

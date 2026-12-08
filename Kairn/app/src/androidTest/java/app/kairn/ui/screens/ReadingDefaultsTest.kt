@@ -5,6 +5,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.kairn.data.ReaderPrefs
 import org.junit.Assert.assertTrue
@@ -29,7 +30,11 @@ class ReadingDefaultsTest {
         compose.onNodeWithText("160%").assertIsDisplayed()
         compose.onNodeWithText("2.0").assertIsDisplayed()
         compose.onNodeWithText("Justify text").assertIsDisplayed()
-        compose.onNodeWithText("Hyphenation").assertIsDisplayed()
+        // The body is a scroll of five sliders and two switches in a 520dp window: at 160% the hyphenation row
+        // sits below the fold, so it is reachable with one swipe rather than displayed on arrival. Scrolling to it
+        // is what proves the control is there and usable — assertIsDisplayed alone would fail on a control the
+        // user can reach.
+        compose.onNodeWithText("Hyphenation").performScrollTo().assertIsDisplayed()
     }
 
     @Test

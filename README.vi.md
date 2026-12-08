@@ -14,7 +14,7 @@
 <img alt="Không telemetry, không tài khoản, không Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Tải Kairn 1.1.14 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Tải Kairn 1.2.0 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn đọc những cuốn sách bạn đã có. Không tài khoản, không đăng ký, không có gì phải nhập vào: chỉ nó vào một thư mục,
 hoặc để nó tự tìm những file EPUB đã có trên máy. Android 8.0 trở lên.
@@ -115,8 +115,8 @@ Giọng đọc được đo theo cùng cách: lúc gắn engine (2.855 ms trên 
 
 ## Cài đặt
 
-**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk)** —
-6,3 MB, phiên bản 1.1.14, Android 8.0 trở lên.
+**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
+6,3 MB, phiên bản 1.2.0, Android 8.0 trở lên.
 
 Ba lần chạm: mở liên kết trên điện thoại, cho phép cài từ trình duyệt một lần, cài đặt. Mọi bản phát hành đều được ký
 bằng cùng một khoá riêng, nên nó cài đè lên bản trước và giá sách, chỗ đang đọc cùng cài đặt của bạn vẫn còn.
@@ -177,7 +177,7 @@ wrapper chấp nhận, để không ai phải đoán), `check_translations.py` b
 phạm trù số nhiều, `round.sh` và `maestro.sh` điều khiển ứng dụng trên thiết bị.
 
 **Bộ kiểm thử, hôm nay:** 415 bài trong 46 lớp, 0 lỗi — 365 bài chạy mặc định và 50 cảnh chụp màn hình vẫn bị bỏ qua trừ
-khi `KAIRN_SHOTS=1` yêu cầu. Lần chạy đó là `tools/gate.sh quick`, 2026-12-08, trên cây mã đã phát hành 1.1.14.
+khi `KAIRN_SHOTS=1` yêu cầu. Lần chạy đó là `tools/gate.sh quick`, 2026-12-08, trên cây mã đã phát hành 1.2.0.
 
     python3 tools/gate.sh quick     # bộ kiểm thử JVM (415 bài)
     python3 tools/gate.sh device    # bộ instrumented, trên điện thoại hoặc máy ảo
@@ -199,7 +199,7 @@ là resource và mọi con số đều là dạng số nhiều, nên ngôn ngữ
 
 ## Tình trạng
 
-Còn trẻ và là việc của một người, phát hành dần khi đã đủ tốt để dùng: 1.1.14 là bản hiện tại, và mọi bản phát hành đến nay
+Còn trẻ và là việc của một người, phát hành dần khi đã đủ tốt để dùng: 1.2.0 là bản hiện tại, và mọi bản phát hành đến nay
 đều là bản thật — đã ký, cài đè lên bản trước, với ghi chú nói rõ đã đổi gì. Đây không phải ứng dụng trên store, chưa có
 trên F-Droid, và các bản dịch vẫn cần người đọc bản ngữ. Đó là những giới hạn thành thật.
 

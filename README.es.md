@@ -14,7 +14,7 @@
 <img alt="Sin telemetría, sin cuenta, sin Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Descargar Kairn 1.1.14 — APK firmado, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Descargar Kairn 1.2.0 — APK firmado, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn lee los libros que ya tienes. Sin cuenta, sin suscripción, nada que importar: apúntalo a una carpeta o
 deja que encuentre los EPUB que ya están en tu dispositivo. Android 8.0 o posterior.
@@ -122,8 +122,8 @@ así que el lector es usable mientras ocurre, y el primer audio de un capítulo 
 
 ## Instalación
 
-**[Descarga el APK firmado](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk)** —
-6,3 MB, versión 1.1.14, Android 8.0 o posterior.
+**[Descarga el APK firmado](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
+6,3 MB, versión 1.2.0, Android 8.0 o posterior.
 
 Tres toques: abre el enlace en el teléfono, permite una vez instalar desde tu navegador, instala. Cada versión está
 firmada con la misma clave dedicada, así que se instala sobre la anterior y tu biblioteca, tus páginas y tus ajustes
@@ -189,7 +189,7 @@ argumentos de formato y categorías de plural, `round.sh` y `maestro.sh` manejan
 
 **Las pruebas, hoy:** 415 pruebas en 46 clases, 0 fallos — 365 se ejecutan por defecto y 50 escenas de captura
 quedan omitidas salvo que `KAIRN_SHOTS=1` las pida. Esa ejecución es `tools/gate.sh quick`, 2026-12-08, sobre el
-árbol que publicó 1.1.14.
+árbol que publicó 1.2.0.
 
     python3 tools/gate.sh quick     # la suite JVM (415 pruebas)
     python3 tools/gate.sh device    # la suite instrumentada, en un teléfono o emulador
@@ -212,7 +212,7 @@ texto visible es un recurso y cada recuento es un plural, así que el siguiente 
 
 ## Estado
 
-Joven y trabajo de una sola persona, publicado a medida que fue lo bastante bueno para usarlo: 1.1.14 es la versión
+Joven y trabajo de una sola persona, publicado a medida que fue lo bastante bueno para usarlo: 1.2.0 es la versión
 actual, y cada versión hasta ahora ha sido real — firmada, instalada sobre la anterior, con las notas diciendo qué
 cambió. No es una app de tienda, todavía no está en F-Droid y las traducciones quieren lectores nativos. Esos son
 los límites honestos.

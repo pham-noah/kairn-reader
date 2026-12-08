@@ -418,6 +418,21 @@ class Shots {
         SettingsScreen(store(false), {}, {}, {})
     }
 
+    // The app in Japanese, drawn full length so the language card is in the picture: six names, none of them
+    // English, and the section labels around them are the translation itself. Long strings break layouts that
+    // English never breaks, so this is a layout probe as much as a copy for the README.
+    @Config(qualifiers = "ja-rJP-w411dp-h891dp-xhdpi")
+    @Test fun settings_ja() = shoot("settings-ja", 822, 5800) {
+        SettingsScreen(store(false), {}, {}, {})
+    }
+
+    // The same app, the same books, the chrome in Japanese. The shelf is where a reader spends their time, so it is
+    // the screen worth showing in another language.
+    @Config(qualifiers = "ja-rJP-w411dp-h891dp-xhdpi")
+    @Test fun library_ja() = shoot("library-ja", 822, 1782) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
     @Config(qualifiers = "w600dp-h900dp-xhdpi")
     @Test fun reader_wide() = shoot("reader-wide", 1200, 1600) {
         ReaderScreen(ui(), readerUi(ThemeId.LIGHT), isTablet = true, toast = ToastState(), act = NoReader, wpm = 240)

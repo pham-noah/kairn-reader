@@ -14,7 +14,7 @@
 <img alt="Ei telemetriaa, ei tiliä, ei Play Services -palveluita" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk"><img alt="Lataa Kairn 1.1.14 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Lataa Kairn 1.2.0 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn lukee kirjat, jotka sinulla jo on. Ei tiliä, ei tilausta, ei mitään tuotavaa: osoita se kansioon tai anna sen löytää
 laitteessa jo olevat EPUB-tiedostot. Android 8.0 tai uudempi.
@@ -117,8 +117,8 @@ lukija on käytettävissä sen aikana, ja luvun ensimmäinen ääni tulee 233 ms
 
 ## Asennus
 
-**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.1.14.apk)** —
-6,3 MB, versio 1.1.14, Android 8.0 tai uudempi.
+**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
+6,3 MB, versio 1.2.0, Android 8.0 tai uudempi.
 
 Kolme napautusta: avaa linkki puhelimessa, salli kerran asennus selaimesta, asenna. Jokainen julkaisu on allekirjoitettu samalla
 omistetulla avaimella, joten se asentuu edellisen päälle ja kirjastosi, lukusijaintisi ja asetuksesi säilyvät.
@@ -180,7 +180,7 @@ monikkoluokat, `round.sh` ja `maestro.sh` ajavat sovellusta laitteella.
 
 **Testit, tänään:** 415 testiä 46 luokassa, 0 epäonnistumista — niistä 365 ajetaan oletuksena ja 50 kuvakaappauskohtausta
 pysyy ohitettuina, ellei `KAIRN_SHOTS=1` pyydä niitä. Se ajo on `tools/gate.sh quick`, 8.12.2026, sillä puulla, joka julkaisi
-1.1.14:n.
+1.2.0:n.
 
     python3 tools/gate.sh quick     # JVM-testisarja (415 testiä)
     python3 tools/gate.sh device    # instrumentoitu sarja, puhelimessa tai emulaattorissa
@@ -203,7 +203,7 @@ päässä.
 
 ## Tila
 
-Nuori ja yhden ihmisen työtä, julkaistu sitä mukaa kun se tuli tarpeeksi hyväksi käyttää: 1.1.14 on nykyinen julkaisu ja jokainen
+Nuori ja yhden ihmisen työtä, julkaistu sitä mukaa kun se tuli tarpeeksi hyväksi käyttää: 1.2.0 on nykyinen julkaisu ja jokainen
 tähänastinen julkaisu on ollut oikea — allekirjoitettu, edellisen päälle asennettu, ja julkaisumuistiinpanot kertovat, mikä
 muuttui. Se ei ole kauppasovellus, se ei ole vielä F-Droidissa, ja käännökset kaipaavat äidinkielisiä lukijoita. Ne ovat ne
 rehelliset rajat.

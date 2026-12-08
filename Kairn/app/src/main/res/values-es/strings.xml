@@ -484,4 +484,5 @@
     <string name="s_liquid">Líquido</string>
     <string name="s_glass_flow">Fluidez</string>
     <string name="s_still">Fijo</string>
+    <string name="s_remove_from_library_body">El libro sale de la biblioteca. El archivo no se toca.</string>
 </resources>
