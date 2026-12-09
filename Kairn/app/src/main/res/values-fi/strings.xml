@@ -282,7 +282,9 @@
     <string name="s_list_broken">Ei voi avata</string>
     <string name="s_list_finished">Luettu</string>
     <string name="s_list_not_started">Aloittamatta</string>
-    <string name="s_list_percent_read">%1$d%% luettu</string>
+    <!-- Not "%1$d%% luettu": luettu is also the name of the Finished filter, so a list row read as a status.
+         A bare number with the sign, and the space Finnish puts before it, cannot be confused with one. -->
+    <string name="s_list_percent_read">%1$d %%</string>
     <string name="s_no_collections_hint">Ei vielä kokoelmia. Tee sellainen Kokoelmat-välilehdellä.</string>
     <string name="s_no_collections_here">Ei vielä kokoelmia. Tee sellainen tässä.</string>
     <string name="s_no_tags_yet">Ei vielä tunnisteita.</string>

@@ -9,6 +9,7 @@ build/
 .cxx
 local.properties
 .kotlin/
+.fast/
 *.jks
 *.keystore
 keystore.properties

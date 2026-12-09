@@ -1,9 +1,10 @@
 # Draft recipe for F-Droid (metadata/app.kairn.yml in fdroiddata). Not submitted: the earlier merge request
-# was closed against v0.3.0, so resubmitting is Noah's call. Fields read from the build files at 1.1.14:
-# app.kairn, minSdk 26, targetSdk 36, compileSdk 36, versionCode 31 / 1.1.14, subdir Kairn, Apache-2.0.
+# was closed against v0.3.0, so resubmitting is Noah's call. Fields read from the build files at 1.2.1:
+# app.kairn, minSdk 26, targetSdk 36, compileSdk 36, versionCode 33 / 1.2.1, subdir Kairn, Apache-2.0.
 #
-# THE COMMIT BELOW IS A PLACEHOLDER. The updater and F-Droid build from the mirror (kairn-reader), whose
-# history is a replay with different SHAs, so `v1.1.14` must be cut there first and this line pointed at it.
+# The commit below is the mirror's tag, not a private SHA: the updater and F-Droid build from kairn-reader,
+# whose history is a replay with different SHAs, so the tag has to exist there. `v1.2.1` is cut on the mirror
+# at release time and this line points at it.
 
 Categories:
   - Reading
@@ -85,9 +86,9 @@ RepoType: git
 Repo: https://github.com/pham-noah/kairn-reader
 
 Builds:
-  - versionName: 1.1.14
-    versionCode: 31
-    commit: v1.1.14
+  - versionName: 1.2.1
+    versionCode: 33
+    commit: v1.2.1
     subdir: Kairn
     gradle:
       - yes
@@ -100,5 +101,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.1.14
-CurrentVersionCode: 31
+CurrentVersion: 1.2.1
+CurrentVersionCode: 33

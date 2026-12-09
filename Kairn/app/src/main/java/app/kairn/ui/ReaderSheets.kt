@@ -379,22 +379,30 @@ internal fun SearchSheet(
             KChip(stringResource(R.string.s_this_chapter_only), chapterOnly, { onChapterOnly(!chapterOnly) })
         }
         Spacer(Modifier.height(8.dp))
-        // Three states, in order: working, nothing found, a result count. "No matches" over a running
-        // search reads as a failed search.
+        // Three states, in order: working, a result count, nothing found, a short query. Results come first
+        // because they are visible: an empty field over three hits with "Type at least three letters" under it
+        // was what reopening the sheet actually rendered, and a label that contradicts the list below it is
+        // worse than no label.
         val note = when {
             busy -> stringResource(R.string.s_searching)
+            results.isNotEmpty() -> pluralStringResource(R.plurals.matches_found, results.size, results.size)
             q.length < 3 -> stringResource(R.string.s_type_three_letters)
-            results.isEmpty() -> stringResource(R.string.s_no_matches)
-            else -> pluralStringResource(R.plurals.matches_found, results.size, results.size)
+            else -> stringResource(R.string.s_no_matches)
         }
-        Text(note, style = KType.small, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        // Keyed by where the hit sits in the book, not by its row: "show more" appends, and a positional key
-        // would make every row below the new page a different item.
-        LazyColumn { items(results.size, key = { i -> val l = results[i]; l.href.toString() + "#" + (l.locations.progression ?: 0.0) }) { i ->
+        // Aligned to the field above, not 4dp in from it: the sheet's left edge is one line down the page.
+        Text(note, style = KType.small, modifier = Modifier.padding(bottom = 6.dp))
+        // Which chapter each hit is in, resolved once: a snippet alone does not say where you would land.
+        val chapters = results.map { l ->
+            chapterTitles[l.href.toString()] ?: chapterTitles[l.href.toString().substringAfterLast('/')]
+        }
+        // Keyed by position in the list, prefixed with the chapter: "show more" appends, so an index stays with
+        // its row, but the href alone is not unique - two hits in one paragraph share a progression, and a
+        // duplicate key is not a warning in a LazyColumn, it is an IllegalArgumentException at layout.
+        LazyColumn { items(results.size, key = { i -> "${results[i].href}#$i" }) { i ->
             val l = results[i]
-            // Which chapter a hit is in: a snippet alone does not tell you where you would land.
-            val here = chapterTitles[l.href.toString()] ?: chapterTitles[l.href.toString().substringAfterLast('/')]
-            Column(Modifier.fillMaxWidth().clickable { onGo(l) }.padding(vertical = 12.dp, horizontal = 4.dp)) {
+            // Printed only where it changes: three hits in one chapter said "The Valley" three times.
+            val here = chapters[i].takeIf { it != chapters.getOrNull(i - 1) }
+            Column(Modifier.fillMaxWidth().clickable { onGo(l) }.padding(vertical = 12.dp)) {
             if (here != null) Text(here, style = KType.label.copy(color = K.dim), maxLines = 1)
             Text(buildAnnotatedString {
                 append("…" + l.text.before?.takeLast(30).orEmpty())

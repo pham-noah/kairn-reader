@@ -247,6 +247,51 @@ object ReaderLogic {
         return !(pillBottom > pillTop && y >= pillTop && y <= pillBottom)
     }
 
+    /** A third of the width each side pages, the middle turns the bars; the bands are the same in both modes. */
+    const val TAP_EDGE = 0.30f
+    const val TAP_END = 0.70f
+
+    /** What a tap on the page means. */
+    enum class TapAction { BACK, FORWARD, CHROME }
+
+    /**
+     * Which page a tap falls on, from where it landed.
+     *
+     * The rule was written out twice in the reader's tap listener - once for scroll mode and once for paging -
+     * and neither copy had a test, so the split, the boundaries and the RTL mirror were only ever checked by
+     * hand on a phone. It is arithmetic, so it lives here and runs on the JVM.
+     *
+     * Scroll mode has no pages: the middle is the only zone that exists while the chapter actually scrolls.
+     * A chapter too short to scroll keeps its edges live, because a tap that can only raise the bars is a dead
+     * page. A boundary belongs to the middle - a tap exactly at 30% is not the edge.
+     */
+    fun tapAction(x: Float, width: Float, rtl: Boolean, scrolling: Boolean, canScroll: Boolean): TapAction {
+        if (width <= 0f) return TapAction.CHROME      // no layout yet: nowhere is an edge
+        if (scrolling && canScroll) return TapAction.CHROME
+        return when {
+            x < width * TAP_EDGE -> if (rtl) TapAction.FORWARD else TapAction.BACK
+            x > width * TAP_END -> if (rtl) TapAction.BACK else TapAction.FORWARD
+            else -> TapAction.CHROME
+        }
+    }
+
+    /** Which page a volume key turns, or none. */
+    enum class VolumeTurn { BACK, FORWARD, NONE }
+
+    /**
+     * R-07's other hand: the volume rocker turns the page, unless the reader switched it off or a sheet is up.
+     *
+     * The sheet half is the point. The search field and the note editor live in the reader's own window, so
+     * without this a volume key pressed while typing a note would turn the page under the keyboard. Both keys
+     * are also swallowed on the way up, or the system would change a call volume after the app took the press.
+     */
+    fun volumeTurn(up: Boolean, down: Boolean, enabled: Boolean, sheetOpen: Boolean): VolumeTurn = when {
+        !enabled || sheetOpen -> VolumeTurn.NONE
+        up -> VolumeTurn.BACK
+        down -> VolumeTurn.FORWARD
+        else -> VolumeTurn.NONE
+    }
+
     /**
      * What the seek bar shows while a thumb is on it, and just after it lets go.
      *

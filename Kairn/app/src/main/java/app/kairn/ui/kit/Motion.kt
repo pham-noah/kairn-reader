@@ -1,9 +1,12 @@
 package app.kairn.ui.kit
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,21 +26,70 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * The app's motion, in one place.
+ *
+ * Apple's spring parameters are *damping ratio* and *response*; Compose takes damping and stiffness. At unit
+ * mass they are the same curve, with stiffness = (2π / response)² — so every spec below is written the way the
+ * design language states it and converted once, here, instead of being guessed at call sites as `tween(240)`.
+ *
+ * Which one, and why:
+ * - [chrome] — anything the user is steering or that arrives while they are looking at it (bars, filters, a
+ *   pill behind a tab). Critically damped: no overshoot, because nothing flung it.
+ * - [sheet] — a sheet, which usually arrives on a gesture and can be grabbed back. Damping 0.8 is Apple's own
+ *   drawer row; the small bounce is earned by the drag that opened it.
+ * - [release] — the far side of a press. A hint of overshoot (0.7) is the "liquid" in a button rebound; a
+ *   pressed control that returns dead flat feels like a checkbox.
+ * - [pressDown] — the near side. 90 ms tween, not a spring: the finger is still on the surface, and a spring
+ *   would keep moving under it.
+ * - [settle] — something finding its place after a layout change.
+ * - [fade] / [tab] — short opacity and offset changes where a spring's settle time would be slower than the
+ *   interaction it decorates.
+ *
+ * A literal `tween(...)` or `delay(...)` at a call site is the defect this file exists to remove: it makes the
+ * feel unauditable and drifts per screen until nothing shares a rhythm.
+ */
+object Motion {
+    private const val TAU = 6.2831855f
+
+    /** k = (2π/T)² for a spring that settles in [response] seconds at unit mass. */
+    private fun <T> springIn(damping: Float, response: Float): SpringSpec<T> =
+        spring(dampingRatio = damping, stiffness = (TAU / response).let { it * it })
+
+    val chrome: FiniteAnimationSpec<Float> = springIn(1f, 0.40f)
+    val chromeColor: FiniteAnimationSpec<androidx.compose.ui.graphics.Color> = springIn(1f, 0.40f)
+    val sheet: FiniteAnimationSpec<Float> = springIn(0.8f, 0.30f)
+    val release: FiniteAnimationSpec<Float> = springIn(0.7f, 0.25f)
+    val settle: FiniteAnimationSpec<Float> = springIn(1f, 0.30f)
+    val enter: FiniteAnimationSpec<Float> = springIn(1f, 0.35f)
+    val enterInt: FiniteAnimationSpec<IntOffset> = springIn(1f, 0.35f)
+    val pressDown: FiniteAnimationSpec<Float> = tween(durationMillis = 90, easing = LinearOutSlowInEasing)
+    val tab: FiniteAnimationSpec<IntOffset> = tween(durationMillis = 120, easing = LinearOutSlowInEasing)
+    val fade: FiniteAnimationSpec<Float> = tween(durationMillis = 90, easing = LinearOutSlowInEasing)
+    val exitInt: FiniteAnimationSpec<IntOffset> = tween(durationMillis = 90, easing = LinearOutSlowInEasing)
+    val dp: FiniteAnimationSpec<Dp> = springIn(1f, 0.25f)
+}
 
 /**
  * Press feedback: the surface sinks a little under the finger and comes back on release.
  *
- * 90 ms down, 90 ms up, 4% - enough that the tap feels answered, short enough that a fast double tap never
- * sees the second state. It scales rather than growing a shadow: a scale cannot move anything else on screen,
- * so the row a button sits in never reflows under the finger.
+ * 90 ms down, a damped spring up, 4% - enough that the tap feels answered, short enough that a fast double tap
+ * never sees the second state. It scales rather than growing a shadow: a scale cannot move anything else on
+ * screen, so the row a button sits in never reflows under the finger.
+ *
+ * The way back is a spring, not the same 90 ms played backwards: a press that returns at the speed it sank reads
+ * as a checkbox, and it cannot be interrupted when the finger lands again mid-rebound.
  */
 @Composable
 fun Modifier.pressFeedback(interaction: MutableInteractionSource, pressedScale: Float = 0.96f): Modifier {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = tween(durationMillis = 90, easing = LinearOutSlowInEasing),
+        animationSpec = if (pressed) Motion.pressDown else Motion.release,
         label = "press",
     )
     return this.scale(scale)

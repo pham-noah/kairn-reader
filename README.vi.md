@@ -9,19 +9,19 @@
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Bản phát hành mới nhất" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 trở lên" src="docs/readme/badge-android.svg">
-<img alt="415 bài kiểm thử, 0 lỗi" src="docs/readme/badge-tests.svg">
+<img alt="434 bài kiểm thử, 0 lỗi" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="Không telemetry, không tài khoản, không Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Tải Kairn 1.2.0 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk"><img alt="Tải Kairn 1.2.1 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn đọc những cuốn sách bạn đã có. Không tài khoản, không đăng ký, không có gì phải nhập vào: chỉ nó vào một thư mục,
 hoặc để nó tự tìm những file EPUB đã có trên máy. Android 8.0 trở lên.
 
 | **Sách vẫn là của bạn** | **Đọc thành tiếng, đàng hoàng** | **Làm ra để kiểm chứng được** |
 | --- | --- | --- |
-| Sách được nhận diện bằng nội dung, nên đổi tên hay di chuyển file vẫn giữ nguyên từng chỗ đánh dấu và chỗ bạn đang đọc. Vị trí, ghi chú và cài đặt là file văn bản thuần trong thư mục của ứng dụng, mỗi sách một file — không có gì phải xuất ra, vì không có gì bị giấu. | Giọng đọc sẵn có của điện thoại đọc từ chỗ bạn đang ở đến hết chương sau, cho mỗi tên nhân vật trong chương một giọng riêng, đánh dấu câu đang đọc và đọc tiếp khi màn hình đã tắt. Từ 0,6× đến 2,0×, theo từng sách. | 415 bài kiểm thử chạy ở mỗi thay đổi, bộ kiểm thử instrumented chạy trên máy thật, và [SPEC_STATUS.md](SPEC_STATUS.md) ghi lại cái gì được đo, đo trên cái gì, khi nào — kể cả những con số đi sai hướng. |
+| Sách được nhận diện bằng nội dung, nên đổi tên hay di chuyển file vẫn giữ nguyên từng chỗ đánh dấu và chỗ bạn đang đọc. Vị trí, ghi chú và cài đặt là file văn bản thuần trong thư mục của ứng dụng, mỗi sách một file — không có gì phải xuất ra, vì không có gì bị giấu. | Giọng đọc sẵn có của điện thoại đọc từ chỗ bạn đang ở đến hết chương sau, cho mỗi tên nhân vật trong chương một giọng riêng, đánh dấu câu đang đọc và đọc tiếp khi màn hình đã tắt. Từ 0,6× đến 2,0×, theo từng sách. | 434 bài kiểm thử chạy ở mỗi thay đổi, bộ kiểm thử instrumented chạy trên máy thật, và [SPEC_STATUS.md](SPEC_STATUS.md) ghi lại cái gì được đo, đo trên cái gì, khi nào — kể cả những con số đi sai hướng. |
 
 <p align="center">
 <img src="docs/readme/library.png" width="29%" alt="Giá sách ở giao diện tối: tiêu đề Library, các chip lọc All, Want, Reading và Finished, một kệ Continue reading hiện Pride and Prejudice ở 6%, và lưới bìa ba cột với thanh số sách và sắp xếp bên dưới.">
@@ -115,8 +115,8 @@ Giọng đọc được đo theo cùng cách: lúc gắn engine (2.855 ms trên 
 
 ## Cài đặt
 
-**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
-6,3 MB, phiên bản 1.2.0, Android 8.0 trở lên.
+**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk)** —
+6,3 MB, phiên bản 1.2.1, Android 8.0 trở lên.
 
 Ba lần chạm: mở liên kết trên điện thoại, cho phép cài từ trình duyệt một lần, cài đặt. Mọi bản phát hành đều được ký
 bằng cùng một khoá riêng, nên nó cài đè lên bản trước và giá sách, chỗ đang đọc cùng cài đặt của bạn vẫn còn.
@@ -176,10 +176,10 @@ hỏng thì chậm chứ không chết.
 wrapper chấp nhận, để không ai phải đoán), `check_translations.py` bắt buộc khớp khoá, khớp tham số định dạng và đúng
 phạm trù số nhiều, `round.sh` và `maestro.sh` điều khiển ứng dụng trên thiết bị.
 
-**Bộ kiểm thử, hôm nay:** 415 bài trong 46 lớp, 0 lỗi — 365 bài chạy mặc định và 50 cảnh chụp màn hình vẫn bị bỏ qua trừ
-khi `KAIRN_SHOTS=1` yêu cầu. Lần chạy đó là `tools/gate.sh quick`, 2026-12-08, trên cây mã đã phát hành 1.2.0.
+**Bộ kiểm thử, hôm nay:** 434 bài trong 48 lớp, 0 lỗi — 377 bài chạy mặc định và 57 cảnh chụp màn hình vẫn bị bỏ qua trừ
+khi `KAIRN_SHOTS=1` yêu cầu. Lần chạy đó là `tools/gate.sh quick`, 2026-12-09, trên cây mã đã phát hành 1.2.1.
 
-    python3 tools/gate.sh quick     # bộ kiểm thử JVM (415 bài)
+    python3 tools/gate.sh quick     # bộ kiểm thử JVM (434 bài)
     python3 tools/gate.sh device    # bộ instrumented, trên điện thoại hoặc máy ảo
     python3 tools/gate.sh full      # kiểm thử + lint + đóng gói
     python3 tools/gate.sh fast      # chỉ biên dịch, khi bạn chỉ muốn biết nó có build được
@@ -199,7 +199,7 @@ là resource và mọi con số đều là dạng số nhiều, nên ngôn ngữ
 
 ## Tình trạng
 
-Còn trẻ và là việc của một người, phát hành dần khi đã đủ tốt để dùng: 1.2.0 là bản hiện tại, và mọi bản phát hành đến nay
+Còn trẻ và là việc của một người, phát hành dần khi đã đủ tốt để dùng: 1.2.1 là bản hiện tại, và mọi bản phát hành đến nay
 đều là bản thật — đã ký, cài đè lên bản trước, với ghi chú nói rõ đã đổi gì. Đây không phải ứng dụng trên store, chưa có
 trên F-Droid, và các bản dịch vẫn cần người đọc bản ngữ. Đó là những giới hạn thành thật.
 

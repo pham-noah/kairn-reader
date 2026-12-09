@@ -39,6 +39,7 @@ import app.kairn.ui.theme.A
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
 import app.kairn.ui.theme.Glass
+import app.kairn.ui.theme.Solid
 import app.kairn.ui.theme.glass
 import app.kairn.ui.theme.glassSurface
 
@@ -62,12 +63,12 @@ fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit, modifier: Modifier = Modifi
     val plate = RoundedCornerShape(18.dp)
     val framed = modifier.padding(horizontal = 14.dp, vertical = 8.dp)
     val bar = when {
-        !glass -> modifier.background(K.bg)
+        !glass -> modifier.background(Solid.bg)
         haze != null && hazeFrostAvailable() -> framed.frosted(haze, plate, Glass.fill, plateFrostStyle)
         else -> framed.glassSurface(plate, fill = Glass.fill)
     }
     Column(if (glass) modifier.fillMaxWidth() else bar) {
-        if (!glass) HorizontalDivider(color = K.line)
+        if (!glass) HorizontalDivider(color = Solid.line)
         Column(bar) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = if (glass) 6.dp else 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tab.entries.forEach { t ->
@@ -77,15 +78,14 @@ fun KNavBar(selected: Tab?, onSelect: (Tab) -> Unit, modifier: Modifier = Modifi
                     // bar and the three labels run together. The type scale belongs to the reader, so the bar
                     // gives way instead - the icon keeps the tab and carries the name for a screen reader.
                     val captioned = LocalDensity.current.fontScale < 1.75f
-                    // 160 ms on the selection: the pill and the tint travel together, so a tab change reads as
-                    // one movement rather than a colour swap and a jump.
-                    // 80 ms, not 160: the pill has to arrive with the screen, and the screen now takes 85.
-                    val pillAlpha by animateFloatAsState(if (on) 1f else 0f, tween(80), label = "pill")
+                    // One spec, shared with the screen behind it (Motion.tab): the pill and the tint travel with
+                    // the content, so a tab change reads as one movement rather than a colour swap and a jump.
+                    val pillAlpha by animateFloatAsState(if (on) 1f else 0f, Motion.fade, label = "pill")
                     val pillTint by animateColorAsState(
                         if (on) A.accent.copy(alpha = .14f) else Color.Transparent,
-                        tween(80), label = "pillSolid",
+                        Motion.chromeColor, label = "pillSolid",
                     )
-                    val ink by animateColorAsState(if (on) A.accent else K.mut, tween(80), label = "ink")
+                    val ink by animateColorAsState(if (on) A.accent else K.mut, Motion.chromeColor, label = "ink")
                     // The tab is a small target that only ever changes a screen, so it sinks like a button.
                     val interaction = remember { MutableInteractionSource() }
                     Column(

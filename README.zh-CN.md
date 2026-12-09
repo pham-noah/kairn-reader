@@ -9,19 +9,19 @@
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="最新版本" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 及以上" src="docs/readme/badge-android.svg">
-<img alt="415 项测试，0 项失败" src="docs/readme/badge-tests.svg">
+<img alt="434 项测试，0 项失败" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="无遥测、无账号、不依赖 Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="下载 Kairn 1.2.0 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk"><img alt="下载 Kairn 1.2.1 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也没有任何要导入的东西：指给它一个文件夹，或者让它自己找你
 手机里已有的 EPUB。Android 8.0 及以上。
 
 | **书始终是你的** | **把书读出来** | **经得起核对** |
 | --- | --- | --- |
-| 书按内容识别，所以重命名或移动文件都不会丢掉任何一条高亮，也不会丢掉你读到的地方。阅读位置、笔记和设置都是应用目录里的纯文本文件，一本书一个——没有什么需要导出，因为没有任何东西被藏起来。 | 用手机自带的语音合成，从你所在的位置往下读到下一章，为一章里的每个名字配一种声音，标出正在朗读的那一句，并在锁屏状态下继续读。0.6 倍到 2.0 倍，按书设置。 | 每次改动都跑 415 项测试，仪器化测试跑在真机上，[SPEC_STATUS.md](SPEC_STATUS.md) 记录着测了什么、在什么设备上测、什么时候测——包括那些往坏的方向走的数字。 |
+| 书按内容识别，所以重命名或移动文件都不会丢掉任何一条高亮，也不会丢掉你读到的地方。阅读位置、笔记和设置都是应用目录里的纯文本文件，一本书一个——没有什么需要导出，因为没有任何东西被藏起来。 | 用手机自带的语音合成，从你所在的位置往下读到下一章，为一章里的每个名字配一种声音，标出正在朗读的那一句，并在锁屏状态下继续读。0.6 倍到 2.0 倍，按书设置。 | 每次改动都跑 434 项测试，仪器化测试跑在真机上，[SPEC_STATUS.md](SPEC_STATUS.md) 记录着测了什么、在什么设备上测、什么时候测——包括那些往坏的方向走的数字。 |
 
 <p align="center">
 <img src="docs/readme/library.png" width="29%" alt="深色主题下的书架：Library 标题，All、Want、Reading、Finished 四个筛选标签，一个显示 Pride and Prejudice 读到 6% 的 Continue reading 书架行，以及三列书封网格和下方的册数与排序栏。">
@@ -106,8 +106,8 @@ Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也�
 
 ## 安装
 
-**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** ——
-6.3 MB，版本 1.2.0，Android 8.0 及以上。
+**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk)** ——
+6.3 MB，版本 1.2.1，Android 8.0 及以上。
 
 三步：在手机上打开链接，允许一次来自浏览器的安装，然后安装。每个版本都用同一把专用密钥签名，所以它能装在上一
 个版本之上，你的书架、阅读位置和设置都会保留。
@@ -162,10 +162,10 @@ Toolkit 3.0.0——没有专有依赖，没有 Play Services。书放在读者�
 `tools/` 里放着那些检查：`gate.sh` 跑测试、lint 和截图（`JAVA_HOME` 指向 wrapper 接受的 JDK，免得谁都得猜），
 `check_translations.py` 强制键的一致性、格式参数和复数类别，`round.sh` 与 `maestro.sh` 在设备上驱动应用。
 
-**今天的测试：** 46 个类、415 项测试、0 失败——其中 365 项默认运行，50 个截图场景除非 `KAIRN_SHOTS=1` 否则跳过。
-那次运行是 `tools/gate.sh quick`，2026-12-08，跑在发布了 1.2.0 的那棵树上。
+**今天的测试：** 48 个类、434 项测试、0 失败——其中 377 项默认运行，57 个截图场景除非 `KAIRN_SHOTS=1` 否则跳过。
+那次运行是 `tools/gate.sh quick`，2026-12-09，跑在发布了 1.2.1 的那棵树上。
 
-    python3 tools/gate.sh quick     # JVM 测试套件（415 项）
+    python3 tools/gate.sh quick     # JVM 测试套件（434 项）
     python3 tools/gate.sh device    # 仪器化套件，在手机或模拟器上
     python3 tools/gate.sh full      # 测试 + lint + 打包
     python3 tools/gate.sh fast      # 只编译，只想知道能不能构建的时候用
@@ -185,7 +185,7 @@ Toolkit 3.0.0——没有专有依赖，没有 Play Services。书放在读者�
 
 ## 现状
 
-年轻，一个人的活，做到够用就发布：1.2.0 是当前版本，到目前为止每个版本都是真的——签了名，装在上一个版本之上，
+年轻，一个人的活，做到够用就发布：1.2.1 是当前版本，到目前为止每个版本都是真的——签了名，装在上一个版本之上，
 更新说明里写清了改了什么。它不是商店里的应用，还没进 F-Droid，翻译还在等母语读者。这些就是诚实的边界。
 
 ## 致谢

@@ -1,0 +1,4 @@
+A tap anywhere puts a sheet away, and removing a book asks first.
+The book sheet's "More" stays with the text that overflows, and the sheet fits at 2x type.
+Still glass settles without a flash, and the shader stops latching low after a cold start.
+Read aloud no longer leaves its notification behind after you stop it.

@@ -19,10 +19,10 @@ from PIL import Image, ImageDraw
 # The scratch dir is shared with other projects, so the sheet is built from this project's own names.
 # New shots go here, in the order a reviewer wants to walk them: shelf, then reader, then the sheets.
 ORDER = [
-    "onboarding", "library-narrow", "library-books", "library-wide", "library-list", "library-big", "library-empty",
+    "onboarding", "library-narrow", "library-narrow-big", "library-filter", "library-shelf", "library-ja-big", "library-books", "library-wide", "library-land", "library-list", "library-big", "library-empty",
     "add-books", "settings", "settings-custom", "ambient-washes", "library-sunset", "library-match", "settings-schedule", "settings-schedule-big", "settings-wide", "settings-big", "annotations", "collections", "catalog", "backup",
-    "reader-dark", "reader-light", "reader-wide",
-    "sheet-display", "sheet-contents", "sheet-search", "sheet-book", "sheet-edit", "sheet-tts", "sheet-update", "sheet-update-latest", "sheet-stats", "sheet-stats-met", "sheet-stats-empty",
+    "reader-dark", "reader-light", "reader-wide", "reader-land",
+    "sheet-display", "sheet-display-land", "sheet-contents", "sheet-search", "sheet-book", "sheet-edit", "sheet-tts", "sheet-update", "sheet-update-latest", "sheet-stats", "sheet-stats-met", "sheet-stats-empty",
 ]
 # A shot older than this many seconds than the newest one belongs to an earlier run - or to a deleted probe.
 # The scratch dir is shared with every other project and keeps files for a day, which is how a settings pane

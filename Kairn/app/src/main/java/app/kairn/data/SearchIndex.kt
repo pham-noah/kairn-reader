@@ -109,31 +109,12 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
         searchIn(open(book) ?: return@withContext emptyList(), query, perBook)
     }
 
-    /** The scan itself, over chapters that are already parsed. */
-    fun searchIn(chapters: JSONArray, query: String, perBook: Int): List<Cached> {
-        val q = query.trim()
-        val out = ArrayList<Cached>()
-        for (i in 0 until chapters.length()) {
-            if (out.size >= perBook) break
-            val c = chapters.optJSONObject(i) ?: continue
-            val text = c.optString("text")
-            if (text.isEmpty()) continue
-            var at = text.indexOf(q, ignoreCase = true)
-            while (at >= 0 && out.size < perBook) {
-                val before = text.substring(maxOf(0, at - 30), at).trimStart()
-                val after = text.substring(minOf(text.length, at + q.length), minOf(text.length, at + q.length + 80)).trimEnd()
-                out += Cached(
-                    href = c.optString("href"),
-                    title = c.optString("title"),
-                    // Progression is approximate: a hit only has to open near the match.
-                    progression = if (text.isEmpty()) 0.0 else at.toDouble() / text.length,
-                    snippet = listOf(before, text.substring(at, minOf(text.length, at + q.length)), after).filter { it.isNotBlank() }.joinToString(" "),
-                )
-                at = text.indexOf(q, at + q.length, ignoreCase = true)
-            }
-        }
-        return out
-    }
+    /**
+     * The scan itself, over chapters that are already parsed. The loop lives in [SearchScan], which is
+     * pure - no context, no disk, no Readium - so a host-JVM harness measures the same code the app runs.
+     */
+    fun searchIn(chapters: JSONArray, query: String, perBook: Int): List<Cached> =
+        SearchScan.scan(chapters, query, perBook).map { Cached(it.href, it.title, it.progression, it.snippet) }
 
     /** Which books have a dump. Settings counts them together with the positions cache, without double-counting. */
     fun ids(): Set<String> = dir.listFiles().orEmpty().map { it.name.removeSuffix(".json.gz") }.toSet()

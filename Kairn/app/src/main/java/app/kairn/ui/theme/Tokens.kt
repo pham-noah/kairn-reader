@@ -117,3 +117,19 @@ val coverPalettes = listOf(
     Color(0xFF6A3A3A) to Color(0xFF331B1B), Color(0xFF3A5F5A) to Color(0xFF1B2E2B),
     Color(0xFF5F5A3A) to Color(0xFF2E2B1B), Color(0xFF3A4A6A) to Color(0xFF1B2333),
 )
+
+/**
+ * The Solid style's own palette: a neutral system dark, not the glass palette with the blur switched off.
+ *
+ * Solid used to reuse the glass colours, so the mode meant "the same grey, minus the blur" and read as a degraded
+ * Glass rather than a second choice. These are the neutral system values — near-black page, #1C1C1E card, #3A3A3C
+ * hairline — so turning the glass off changes the surface language instead of just removing the effect. The wash
+ * still runs behind it: that is the one thing both styles share, and what keeps the two modes in the same app.
+ */
+object Solid {
+    val bg = Color(0xFF0B0B0C)
+    val surf = Color(0xFF1C1C1E)
+    val surf2 = Color(0xFF2C2C2E)
+    val line = Color(0xFF3A3A3C)
+    val switchOff = Color(0xFF39393D)
+}

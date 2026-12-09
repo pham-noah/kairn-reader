@@ -101,9 +101,14 @@ fun KCover(
 ) {
     val shape = RoundedCornerShape(topStart = 8.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 8.dp)
     // A cover is the one surface in the app with real detail behind the glass - a photograph, a typeface, the
-    // publisher's colour - so a press magnifies it, the way a lens laid on a page does. 7%, 160 ms: enough to
-    // feel the artwork move, not enough to read as a zoom.
-    val swell by animateFloatAsState(if (pressed) 1.07f else 1f, tween(if (pressed) 160 else 260), label = "coverSwell")
+    // publisher's colour - so a press magnifies it, the way a lens laid on a page does. 6%, 90 ms down and a
+    // damped spring back: enough to feel the artwork move, not enough to read as a zoom, and short enough that
+    // the swell is already returning when the grid opens.
+    val swell by animateFloatAsState(
+        if (pressed) 1.06f else 1f,
+        animationSpec = if (pressed) Motion.pressDown else Motion.release,
+        label = "coverSwell",
+    )
     // The meter catches the same press: one pass of light along the filled part, 520 ms. Only while a finger is
     // down - a shelf of two hundred covers each running its own animation would be a light show, not a material.
     val sheen = remember { Animatable(0f) }
@@ -130,12 +135,16 @@ fun KCover(
         if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else {
             Box(Modifier.fillMaxSize().background(fallbackGrad))
-            Column(Modifier.fillMaxSize().padding(if (compact) 5.dp else 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Text(book.title, fontFamily = KFonts.serif, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 7.sp else 12.sp, lineHeight = if (compact) 9.sp else 14.sp,
+            // A compact cover is 46dp wide, which is a 7sp line broken every two or three letters: "The
+            // Peregrine" printed there read as "Peregrin/e" with the rest ellipsised, on every list row, next to
+            // the row's own title. The generated cover keeps its colour - which is what identifies the book at
+            // that size - and stops trying to be a book jacket.
+            if (!compact) Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(book.title, fontFamily = KFonts.serif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 14.sp,
                     color = Color.White.copy(alpha = .94f), maxLines = 4, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 0.dp))
                 // The badge shares this last line, so the author stops short of it instead of running under it.
-                if (!compact) Text(
+                Text(
                     book.author, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold,
                     color = Color.White.copy(alpha = .7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = if (showBadge && (book.missing || book.broken || book.status == Status.FINISHED)) 26.dp else 0.dp),

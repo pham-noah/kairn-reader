@@ -9,19 +9,19 @@
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Uusin julkaisu" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 tai uudempi" src="docs/readme/badge-android.svg">
-<img alt="415 testiä, 0 epäonnistumista" src="docs/readme/badge-tests.svg">
+<img alt="434 testiä, 0 epäonnistumista" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="Ei telemetriaa, ei tiliä, ei Play Services -palveluita" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Lataa Kairn 1.2.0 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk"><img alt="Lataa Kairn 1.2.1 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn lukee kirjat, jotka sinulla jo on. Ei tiliä, ei tilausta, ei mitään tuotavaa: osoita se kansioon tai anna sen löytää
 laitteessa jo olevat EPUB-tiedostot. Android 8.0 tai uudempi.
 
 | **Kirjat pysyvät sinun** | **Ääneen lukeminen, kunnolla** | **Tehty tarkistettavaksi** |
 | --- | --- | --- |
-| Kirjat tunnistetaan sisällöstään, joten tiedoston uudelleennimeäminen tai siirtäminen säilyttää jokaisen korostuksen ja lukusijaintisi. Sijainnit, muistiinpanot ja asetukset ovat tavallisia tiedostoja sovelluksen kansiossa, yksi per kirja — mitään ei tarvitse viedä ulos, koska mitään ei ole piilotettu. | Puhelimen oma puhesynteesi lukee siitä, missä olet, seuraavaan lukuun asti, antaa jokaiselle luvun nimelle oman äänen, merkitsee luettavan virkkeen ja jatkaa lukemista näytön ollessa lukittuna. 0,6×–2,0×, kirjakohtaisesti. | 415 testiä ajetaan jokaisella muutoksella, instrumentoitu testisarja ajetaan oikealla laitteella ja [SPEC_STATUS.md](SPEC_STATUS.md) kirjaa, mitä mitattiin, millä ja milloin — myös ne luvut, jotka menivät väärään suuntaan. |
+| Kirjat tunnistetaan sisällöstään, joten tiedoston uudelleennimeäminen tai siirtäminen säilyttää jokaisen korostuksen ja lukusijaintisi. Sijainnit, muistiinpanot ja asetukset ovat tavallisia tiedostoja sovelluksen kansiossa, yksi per kirja — mitään ei tarvitse viedä ulos, koska mitään ei ole piilotettu. | Puhelimen oma puhesynteesi lukee siitä, missä olet, seuraavaan lukuun asti, antaa jokaiselle luvun nimelle oman äänen, merkitsee luettavan virkkeen ja jatkaa lukemista näytön ollessa lukittuna. 0,6×–2,0×, kirjakohtaisesti. | 434 testiä ajetaan jokaisella muutoksella, instrumentoitu testisarja ajetaan oikealla laitteella ja [SPEC_STATUS.md](SPEC_STATUS.md) kirjaa, mitä mitattiin, millä ja milloin — myös ne luvut, jotka menivät väärään suuntaan. |
 
 <p align="center">
 <img src="docs/readme/library.png" width="29%" alt="Kirjasto tummassa teemassa: Library-otsikko, All-, Want-, Reading- ja Finished-suodattimet, Continue reading -hylly, jossa Pride and Prejudice on 6 prosentissa, ja kolmen sarakkeen kansiruudukko sekä sen alla kirjamäärä- ja lajittelupalkki.">
@@ -117,8 +117,8 @@ lukija on käytettävissä sen aikana, ja luvun ensimmäinen ääni tulee 233 ms
 
 ## Asennus
 
-**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
-6,3 MB, versio 1.2.0, Android 8.0 tai uudempi.
+**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk)** —
+6,3 MB, versio 1.2.1, Android 8.0 tai uudempi.
 
 Kolme napautusta: avaa linkki puhelimessa, salli kerran asennus selaimesta, asenna. Jokainen julkaisu on allekirjoitettu samalla
 omistetulla avaimella, joten se asentuu edellisen päälle ja kirjastosi, lukusijaintisi ja asetuksesi säilyvät.
@@ -178,11 +178,11 @@ kohtalokas.
 hyväksyy, jotta kenenkään ei tarvitse arvata), `check_translations.py` vaatii avainten vastaavuuden, muotoiluargumentit ja
 monikkoluokat, `round.sh` ja `maestro.sh` ajavat sovellusta laitteella.
 
-**Testit, tänään:** 415 testiä 46 luokassa, 0 epäonnistumista — niistä 365 ajetaan oletuksena ja 50 kuvakaappauskohtausta
-pysyy ohitettuina, ellei `KAIRN_SHOTS=1` pyydä niitä. Se ajo on `tools/gate.sh quick`, 8.12.2026, sillä puulla, joka julkaisi
-1.2.0:n.
+**Testit, tänään:** 434 testiä 48 luokassa, 0 epäonnistumista — niistä 377 ajetaan oletuksena ja 57 kuvakaappauskohtausta
+pysyy ohitettuina, ellei `KAIRN_SHOTS=1` pyydä niitä. Se ajo on `tools/gate.sh quick`, 9.12.2026, sillä puulla, joka julkaisi
+1.2.1:n.
 
-    python3 tools/gate.sh quick     # JVM-testisarja (415 testiä)
+    python3 tools/gate.sh quick     # JVM-testisarja (434 testiä)
     python3 tools/gate.sh device    # instrumentoitu sarja, puhelimessa tai emulaattorissa
     python3 tools/gate.sh full      # testit + lint + kokoaminen
     python3 tools/gate.sh fast      # vain käännös, kun haluat tietää, kääntyykö se
@@ -203,7 +203,7 @@ päässä.
 
 ## Tila
 
-Nuori ja yhden ihmisen työtä, julkaistu sitä mukaa kun se tuli tarpeeksi hyväksi käyttää: 1.2.0 on nykyinen julkaisu ja jokainen
+Nuori ja yhden ihmisen työtä, julkaistu sitä mukaa kun se tuli tarpeeksi hyväksi käyttää: 1.2.1 on nykyinen julkaisu ja jokainen
 tähänastinen julkaisu on ollut oikea — allekirjoitettu, edellisen päälle asennettu, ja julkaisumuistiinpanot kertovat, mikä
 muuttui. Se ei ole kauppasovellus, se ei ole vielä F-Droidissa, ja käännökset kaipaavat äidinkielisiä lukijoita. Ne ovat ne
 rehelliset rajat.

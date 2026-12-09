@@ -96,7 +96,7 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
     ) {
     Box(Modifier.fillMaxSize().then(if (lensed) Modifier.ambientWash(1f) else Modifier)) {
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad.dp).padding(bottom = 24.dp + LocalBarInset.current)) {
-        KScreenHeader(stringResource(R.string.tab_collections), Modifier.padding(top = 16.dp)) { KIconButton(Icons.Default.Add, stringResource(R.string.s_new), { creating = 0 }, bordered = true) }
+        KScreenHeader(stringResource(R.string.tab_collections), Modifier.padding(top = 16.dp)) { KIconButton(Icons.Default.Add, stringResource(R.string.s_new), { creating = 0 }) }
         KGroup(stringResource(R.string.s_group_your_collections)) {
             if (collections.isEmpty()) Text(stringResource(R.string.s_no_collections_yet_a_collection_groups_b), style = KType.small, modifier = Modifier.padding(horizontal = 4.dp))
             else KCard {
@@ -119,7 +119,7 @@ fun CollectionsScreen(store: Store, onOpenShelf: (String) -> Unit) {
                         Text(t, fontWeight = FontWeight.SemiBold, color = K.txt); Text("$n", fontSize = 14.sp, color = K.dim)
                     }
                 }
-                Row(Modifier.heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(Dim.radiusChip.dp)).border(1.dp, K.line, RoundedCornerShape(Dim.radiusChip.dp)).clickable { creating = 1 }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(Dim.radiusChip.dp)).background(K.surf).border(1.dp, K.line, RoundedCornerShape(Dim.radiusChip.dp)).clickable { creating = 1 }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.material3.Icon(Icons.Default.Add, null, tint = K.mut, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.s_tag), fontWeight = FontWeight.SemiBold, color = K.mut)
                 }
             }

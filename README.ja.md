@@ -9,19 +9,19 @@
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="最新リリース" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 以降" src="docs/readme/badge-android.svg">
-<img alt="テスト 415 件、失敗 0 件" src="docs/readme/badge-tests.svg">
+<img alt="テスト 434 件、失敗 0 件" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="テレメトリなし、アカウントなし、Play Services なし" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Kairn 1.2.0 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk"><img alt="Kairn 1.2.1 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn は、すでに手元にある本を読みます。アカウントも、サブスクリプションも、取り込む作業もありません。フォルダを
 指定するか、端末にすでにある EPUB を見つけさせてください。Android 8.0 以降。
 
 | **本はあなたのもののまま** | **きちんと読み上げる** | **確かめられるように作る** |
 | --- | --- | --- |
-| 本は中身で識別されるので、ファイル名を変えても移動しても、ハイライトも読んでいた場所もそのまま残ります。位置、メモ、設定はアプリのフォルダにある 1 冊 1 ファイルのプレーンなファイルです。隠すものが何もないので、書き出すものもありません。 | 端末自身の音声合成が、今いる場所から次の章まで読みます。章の中の人名ごとに声を割り当て、読み上げ中の文を示し、画面を消したまま読み続けます。0.6 倍から 2.0 倍まで、本ごとに。 | 変更のたびに 415 件のテストが走り、実機テストは本物の端末で動き、[SPEC_STATUS.md](SPEC_STATUS.md) に何を、何の上で、いつ測ったかが記録されます。悪い方向に出た数字も含めて。 |
+| 本は中身で識別されるので、ファイル名を変えても移動しても、ハイライトも読んでいた場所もそのまま残ります。位置、メモ、設定はアプリのフォルダにある 1 冊 1 ファイルのプレーンなファイルです。隠すものが何もないので、書き出すものもありません。 | 端末自身の音声合成が、今いる場所から次の章まで読みます。章の中の人名ごとに声を割り当て、読み上げ中の文を示し、画面を消したまま読み続けます。0.6 倍から 2.0 倍まで、本ごとに。 | 変更のたびに 434 件のテストが走り、実機テストは本物の端末で動き、[SPEC_STATUS.md](SPEC_STATUS.md) に何を、何の上で、いつ測ったかが記録されます。悪い方向に出た数字も含めて。 |
 
 <p align="center">
 <img src="docs/readme/library.png" width="29%" alt="暗いテーマのライブラリ: Library という見出し、All・Want・Reading・Finished の絞り込みチップ、Pride and Prejudice を 6% で示す Continue reading の棚、そして表紙が 3 列に並ぶグリッドと、その下の冊数・並び替えバー。">
@@ -114,8 +114,8 @@ EPUB を開くとき遅いのは、ページの始まりがどこかを割り出
 
 ## インストール
 
-**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
-6.3 MB、バージョン 1.2.0、Android 8.0 以降。
+**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk)** —
+6.3 MB、バージョン 1.2.1、Android 8.0 以降。
 
 タップ 3 回。端末でリンクを開き、ブラウザからのインストールを一度だけ許可し、インストールします。どのリリースも
 同じ専用鍵で署名されているので、前のものの上にインストールでき、ライブラリも読んでいた場所も設定も残ります。
@@ -176,10 +176,10 @@ Kotlin Toolkit 3.0.0。独自仕様の依存も Play Services もありません
 JDK に向けるので、誰も推測しなくて済みます）、`check_translations.py` はキーの対応、書式引数、複数形のカテゴリを
 強制し、`round.sh` と `maestro.sh` は端末でアプリを動かします。
 
-**今日のテスト:** 46 クラス 415 件、失敗 0 件 — 365 件が既定で走り、50 のスクリーンショット場面は `KAIRN_SHOTS=1`
-が求めない限り飛ばされます。その実行は `tools/gate.sh quick`、2026-12-08、1.2.0 を出したツリーでのものです。
+**今日のテスト:** 48 クラス 434 件、失敗 0 件 — 377 件が既定で走り、57 のスクリーンショット場面は `KAIRN_SHOTS=1`
+が求めない限り飛ばされます。その実行は `tools/gate.sh quick`、2026-12-09、1.2.1 を出したツリーでのものです。
 
-    python3 tools/gate.sh quick     # JVM のスイート（415 件）
+    python3 tools/gate.sh quick     # JVM のスイート（434 件）
     python3 tools/gate.sh device    # 実機スイート、端末またはエミュレータで
     python3 tools/gate.sh full      # テスト + lint + 組み立て
     python3 tools/gate.sh fast      # コンパイルだけ、ビルドが通るか知りたいときに
@@ -199,7 +199,7 @@ JDK に向けるので、誰も推測しなくて済みます）、`check_transl
 
 ## 現状
 
-若く、ひとりの仕事で、使えるくらい良くなった時点で出してきました。1.2.0 が現在のリリースで、これまでのリリースは
+若く、ひとりの仕事で、使えるくらい良くなった時点で出してきました。1.2.1 が現在のリリースで、これまでのリリースは
 すべて本物です — 署名され、前のものの上にインストールされ、メモに何が変わったかが書かれています。ストアのアプリ
 ではなく、F-Droid にもまだ入っておらず、翻訳はネイティブ読者を求めています。それが正直な限界です。
 

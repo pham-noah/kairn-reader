@@ -7,6 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.geometry.Size as GSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -44,7 +47,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,7 @@ import app.kairn.data.ThemeId
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.Glass
+import app.kairn.ui.theme.Solid
 import app.kairn.ui.theme.K
 import app.kairn.ui.theme.KType
 import app.kairn.ui.theme.glass
@@ -61,6 +67,7 @@ import app.kairn.ui.theme.glassSurface
 import app.kairn.ui.theme.paintWash
 import app.kairn.ui.theme.readerUi
 import app.kairn.ui.theme.solidSurface
+import app.kairn.ui.theme.solidTone
 import app.kairn.data.Accent
 import app.kairn.ui.theme.accentPalette
 import app.kairn.ui.theme.washFor
@@ -119,12 +126,36 @@ fun KChip(
     }
 }
 
-/** Segmented control: 12dp track with a stepped selected segment. */
+/**
+ * Segmented control: 12dp track with a stepped selected segment.
+ *
+ * [counts] puts a total beside each option the way a filter wants one. The totals are measured first and
+ * dropped when the words alone need the room: a filter still filters without its count, and a word cut to
+ * "Finishe..." to make space for a number is the wrong trade.
+ */
 @Composable
-fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun KSegmented(
+    options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
+    counts: List<Int>? = null,
+) {
     val shape = RoundedCornerShape(12.dp)
     val seg = modifier.fillMaxWidth().clip(shape).padding(3.dp)
-    val track = if (glass) seg.background(Glass.well) else seg.background(K.bg).border(1.dp, K.line, shape)
+    // The glass track gets an edge as well as a fill. On the library the well reads on its own, but inside a
+    // glass sheet - where the panel is already 49% of the surface colour - a 26% black inset over it is almost
+    // the same colour, and the chosen pill was left floating with nothing to sit in. Solid always had its
+    // hairline; this is the glass track catching up.
+    val track =
+        if (glass) seg.background(Glass.well).border(1.dp, Glass.hairline, shape)
+        else seg.background(Solid.bg).border(1.dp, Solid.line, shape)
+    // The chosen segment wears exactly what a chosen chip wears - the near-white fill and dark ink from KChip,
+    // which is also the mockup's `.seg .on`. It used to be a 20%-white wash with white text, and beside the
+    // shelf chip above it the one control that says which books you are looking at was the one you could not
+    // see: a 20% overlay over a dark well is a shade, not a selection.
+    @Composable fun chosen(s: Shape): Modifier =
+        if (glass) Modifier.glassSurface(s, fill = Color(0xEBF0F4F6), hairline = Color(0x40FFFFFF))
+        else Modifier.solidSurface(s, fill = K.txt, elevation = 3.dp)
+    val onInk = Color(0xFF101316)
+    val onCount = Color(0xFF4A5258)
     // Five font names in five equal segments at 2x truncate to "Def... Lite... Ma...": a segment that cannot say
     // its own name is not a choice, it is a row of dotted lines. Past 1.5x a control with more than three options
     // becomes a column of full-width rows, where every name fits and the list reads top to bottom like the
@@ -138,25 +169,65 @@ fun KSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
                         .pressFeedback(segInteraction, pressedScale = 0.97f)
-                        .then(if (on) Modifier.background(if (glass) Color(0x33FFFFFF) else A.accent) else Modifier)
+                        .then(if (on) chosen(RoundedCornerShape(9.dp)) else Modifier)
                         .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on },
                     contentAlignment = Alignment.Center,
-                ) { Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = when { on && glass -> K.txt; on -> A.ink; else -> K.mut }) }
+                ) { Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = if (on) onInk else K.mut) }
             }
         }
     } else {
-    Row(track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    BoxWithConstraints(track) {
+        // The counts are the only thing that may give, and the measurement has to be made in the app's own
+        // type: measuring 14sp in the platform default family said three cells held "Finished 1" and then the
+        // row drew it past the right edge of the track at 1.5x. Manrope is wider than the fallback, so the
+        // measurer is handed the real TextStyle, family and all.
+        val density = LocalDensity.current
+        val label = KType.button.copy(fontSize = 14.sp)
+        val number = KType.label.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        val measurer = rememberTextMeasurer()
+        fun w(s: String, st: TextStyle) = measurer.measure(s, st, density = density).size.width
+        val gap = with(density) { 2.dp.roundToPx() }
+        val inner = with(density) { 6.dp.roundToPx() } + with(density) { 6.dp.roundToPx() }
+        val room = with(density) { maxWidth.toPx() } - gap * (options.size - 1)
+        val cell = room / options.size
+        val widestWith = options.indices.maxOf { w(options[it], label) + with(density) { 6.dp.roundToPx() } + w("${counts?.getOrNull(it) ?: 0}", number) }
+        val showCounts = counts != null && widestWith + inner <= cell
+        // Below the width where even the words fit whole, the one line keeps its words and scrolls: a
+        // segmented control that wrapped to a second row was the reported defect, and "Finishe..." is not the
+        // name of the filter. The last cell is cut by the edge, which is the same affordance the collections
+        // row uses to say there is more.
+        val scroll = options.indices.any { w(options[it], label) + inner > cell }
+        Row(
+            Modifier.fillMaxWidth().then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             val segInteraction = remember { MutableInteractionSource() }
             Box(
-                Modifier.weight(1f).heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
+                Modifier.then(if (scroll) Modifier else Modifier.weight(1f))
+                    .heightIn(min = Dim.tap.dp).clip(RoundedCornerShape(9.dp))
                     .pressFeedback(segInteraction, pressedScale = 0.97f)
                     .pressLight(segInteraction, RoundedCornerShape(9.dp), 0.7f)
-                    .then(if (on) Modifier.background(if (glass) Color(0x33FFFFFF) else A.accent) else Modifier)
-                    .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on },
+                    .then(if (on) chosen(RoundedCornerShape(9.dp)) else Modifier)
+                    .clickable(role = Role.RadioButton) { onSelect(i) }.semantics { this.selected = on }
+                    .then(if (scroll) Modifier.padding(horizontal = 14.dp) else Modifier),
                 contentAlignment = Alignment.Center,
-            ) { Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = when { on && glass -> K.txt; on -> A.ink; else -> K.mut }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(o, style = label, color = if (on) onInk else K.mut, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    // The mockup draws the total quieter than the word: it is a fact about the filter, not the
+                    // filter itself.
+                    if (showCounts && counts != null) {
+                        Text(
+                            "${counts[i]}", style = number,
+                            color = if (on) onCount else K.dim,
+                            maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
         }
     }
     }
@@ -288,7 +359,7 @@ private const val SWATCH_STRENGTH = 2.4f
 /** Switch: 52x32 track, 24dp thumb. */
 @Composable
 fun KSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val track = animateColorAsState(if (checked) A.accent else if (glass) Color(0x29FFFFFF) else K.switchOff, label = "track")
+    val track = animateColorAsState(if (checked) A.accent else if (glass) Color(0x29FFFFFF) else solidTone(K.switchOff), label = "track")
     val thumbX = animateDpAsState(if (checked) 24.dp else 4.dp, label = "thumb")
     // The 52x32 track is the LOOK; the tap target is the box around it, which must be the 48dp
     // minimum. The toggleable goes on the OUTER box, or the target is only the 32dp-tall track.
@@ -453,7 +524,7 @@ fun KSlider(
     val onGlass = glass
     val knob by animateDpAsState(
         if (held) 30.dp else 24.dp,
-        spring(stiffness = Spring.StiffnessMediumLow), label = "knob",
+        Motion.dp, label = "knob",
     )
     if (step > 0f) {
         // A tick per detent crossed. Without it a slider is silent until the finger stops, so a long rail is

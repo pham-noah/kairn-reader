@@ -9,19 +9,19 @@
 <p>
 <a href="https://github.com/pham-noah/kairn-reader/releases/latest"><img alt="Latest release" src="docs/readme/badge-release.svg"></a>
 <img alt="Android 8.0 or newer" src="docs/readme/badge-android.svg">
-<img alt="415 tests, 0 failures" src="docs/readme/badge-tests.svg">
+<img alt="434 tests, 0 failures" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="No telemetry, no account, no Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk"><img alt="Download Kairn 1.2.0 — signed APK, 6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk"><img alt="Download Kairn 1.2.1 — signed APK, 6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn reads the books you already own. No account, no subscription, nothing to import into: point it at a
 folder, or let it find the EPUBs already on your device. Android 8.0 or newer.
 
 | **Your books stay yours** | **Read aloud, properly** | **Built to be checked** |
 | --- | --- | --- |
-| Books are identified by their content, so renaming or moving a file keeps every highlight and your place in it. Positions, notes and settings are plain files in the app's folder, one per book — nothing to export, because nothing is hidden. | The phone's own text-to-speech reads from where you are into the next chapter, gives each name in a chapter its own voice, marks the sentence it is speaking and keeps reading with the screen locked. 0.6× to 2.0×, per book. | 415 tests run on every change, the instrumented suite runs on a real device, and [SPEC_STATUS.md](SPEC_STATUS.md) records what was measured, on what, and when — including the numbers that went the wrong way. |
+| Books are identified by their content, so renaming or moving a file keeps every highlight and your place in it. Positions, notes and settings are plain files in the app's folder, one per book — nothing to export, because nothing is hidden. | The phone's own text-to-speech reads from where you are into the next chapter, gives each name in a chapter its own voice, marks the sentence it is speaking and keeps reading with the screen locked. 0.6× to 2.0×, per book. | 434 tests run on every change, the instrumented suite runs on a real device, and [SPEC_STATUS.md](SPEC_STATUS.md) records what was measured, on what, and when — including the numbers that went the wrong way. |
 
 <p align="center">
 <img src="docs/readme/library.png" width="29%" alt="The library on a dark theme: a Library header, filter chips for All, Want, Reading and Finished, a Continue reading shelf showing Pride and Prejudice at 6%, and a three-across grid of covers with a books-and-sort bar underneath.">
@@ -119,8 +119,8 @@ so the reader is usable while it happens, and the first audio of a chapter follo
 
 ## Install
 
-**[Download the signed APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.0.apk)** —
-6.3 MB, version 1.2.0, Android 8.0 or newer.
+**[Download the signed APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.2.1.apk)** —
+6.3 MB, version 1.2.1, Android 8.0 or newer.
 
 Three taps: open the link on the phone, allow installs from your browser once, install. Every release is signed
 with the same dedicated key, so it installs over the one before it and your library, places and settings
@@ -181,11 +181,11 @@ caches: each one is rebuildable from the book itself, which is why a corrupt one
 the wrapper accepts, so no one has to guess), `check_translations.py` enforces key parity, format arguments and
 plural categories, `round.sh` and `maestro.sh` drive the app on a device.
 
-**The tests, today:** 415 tests in 46 classes, 0 failures — 365 of them run by default and 50 screenshot scenes
-stay skipped unless `KAIRN_SHOTS=1` asks for them. That run is `tools/gate.sh quick`, 2026-12-08, on the tree
-that shipped 1.2.0.
+**The tests, today:** 434 tests in 48 classes, 0 failures — 377 of them run by default and 57 screenshot scenes
+stay skipped unless `KAIRN_SHOTS=1` asks for them. That run is `tools/gate.sh quick`, 2026-12-09, on the tree
+that shipped 1.2.1.
 
-    python3 tools/gate.sh quick     # the JVM suite (415 tests)
+    python3 tools/gate.sh quick     # the JVM suite (434 tests)
     python3 tools/gate.sh device    # the instrumented suite, on a phone or emulator
     python3 tools/gate.sh full      # tests + lint + assemble
     python3 tools/gate.sh fast      # compile only, when you just want to know it builds
@@ -206,7 +206,7 @@ worth having. Every user-facing string is a resource and every count is a plural
 
 ## Status
 
-Young and one person's work, shipped as it became good enough to use: 1.2.0 is the current release, and every
+Young and one person's work, shipped as it became good enough to use: 1.2.1 is the current release, and every
 release so far has been a real one — signed, installed over the last, with the notes saying what changed. It is
 not a store app, it is not in F-Droid yet, and the translations want native readers. Those are the honest
 limits.

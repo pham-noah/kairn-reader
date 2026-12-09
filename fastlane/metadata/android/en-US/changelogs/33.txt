@@ -1,0 +1,5 @@
+Want, Reading and Finished are one track, and the chosen cell now looks chosen.
+Solid gets its own neutral dark instead of reusing the light theme's greys.
+The library header's four circles become glyphs, and Add moves to the toolbar.
+The in-book search sheet no longer crashes when two hits share a paragraph.
+Finnish and Japanese stop calling a half-read book finished.

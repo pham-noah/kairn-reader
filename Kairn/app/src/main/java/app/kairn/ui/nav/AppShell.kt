@@ -223,7 +223,7 @@ internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
             // which is the only way a frosted bar can show anything: it needs something behind it to blur.
             var barInset by remember { mutableStateOf(0.dp) }
             val topScrim = remember { mutableFloatStateOf(0f) }
-            val stripAlpha by animateFloatAsState(topScrim.floatValue, tween(200), label = "topScrim")
+            val stripAlpha by animateFloatAsState(topScrim.floatValue, Motion.chrome, label = "topScrim")
             val statusBarDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
             Box(Modifier.fillMaxSize().ambientWash(if (glass) 1f else SOLID_WASH)) {
                 CompositionLocalProvider(LocalBarInset provides barInset, LocalTopScrim provides topScrim) {
@@ -260,10 +260,10 @@ internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
                         AnimatedContent(
                             targetState = tab,
                             transitionSpec = {
-                                // A tenth of the width and 85 ms: a change of tab, not a page turn.
+                                // A tenth of the width, on the shared tab spec: a change of tab, not a page turn.
                                 val shift = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                                (slideInHorizontally(tween(85)) { w -> shift * w / 10 } + fadeIn(tween(70)))
-                                    .togetherWith(slideOutHorizontally(tween(85)) { w -> -shift * w / 10 } + fadeOut(tween(60)))
+                                (slideInHorizontally(Motion.tab) { w -> shift * w / 10 } + fadeIn(Motion.fade))
+                                    .togetherWith(slideOutHorizontally(Motion.tab) { w -> -shift * w / 10 } + fadeOut(Motion.fade))
                             },
                             label = "tab",
                         ) { shown -> keep.SaveableStateProvider(shown.name) { when (shown) {

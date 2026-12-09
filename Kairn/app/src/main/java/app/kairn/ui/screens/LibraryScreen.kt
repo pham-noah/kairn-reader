@@ -169,7 +169,10 @@ private fun GridBookCell(b: Book, store: Store, actions: LibActions, selected: B
         // both again underneath said the same thing twice, in a lighter weight, one line lower.
         val art = remember(b.id) { File(store.thumbFile(b.id).path).exists() || File(store.coverFile(b.id).path).exists() }
         if (art) {
-            Text(b.title, style = KType.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+            // Two lines reserved, not just two allowed: maxLines caps the overflow but leaves a one-line title
+            // in an 18sp box shorter than its neighbour's, so a shelf of mixed titles has ragged baselines from
+            // the second row down. minLines holds every cell's text block to the same height.
+            Text(b.title, style = KType.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
             Text(b.author, fontSize = 14.sp, color = K.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
         // The strip says "somewhere in"; the number says where. It sits outside the artwork test on purpose: a
@@ -199,6 +202,8 @@ private fun ListBookRow(b: Book, store: Store, actions: LibActions, selected: Bo
         if (selected) PickMark()
         KCover(b, store.thumbFile(b.id).path, Modifier.width(46.dp), compact = true, fallbackPath = store.coverFile(b.id).path, pressed = held)
         Column(Modifier.weight(1f)) {
+            // No minLines here, unlike the grid: rows are stacked, so nobody compares their baselines, and
+            // reserving a second line in a list is a visible hole between every title and its author.
             Text(b.title, style = KType.title.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(b.author, style = KType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             EpubMeta.seriesLabel(b.series, b.seriesIndex)?.let { label ->
@@ -225,6 +230,12 @@ fun LibraryScreen(
     onOpenAt: (Book, String) -> Unit = { _, _ -> },
     /** The book's own page needs to re-read an OPF imported before 1.0; null in tests. */
     library: app.kairn.data.Library? = null,
+    /**
+     * A filter the screen opens with, so a review copy can show the filter's own chosen state. Every shot of
+     * this screen used to have nothing selected, which meant the "on" cell of the status control was the one
+     * thing nobody had ever looked at.
+     */
+    initialStatus: Status? = null,
 ) {
     val toast = LocalToast.current
     val ctx = LocalContext.current
@@ -267,7 +278,7 @@ fun LibraryScreen(
         scanBusy = false
     }
     var searching by rememberSaveable { mutableStateOf(false) }
-    var status by rememberSaveable(stateSaver = StatusSaver) { mutableStateOf<Status?>(null) }
+    var status by rememberSaveable(stateSaver = StatusSaver) { mutableStateOf<Status?>(initialStatus) }
     // rememberSaveable survives a tab switch and a rotation but not the process; someone who reads in list
     // mode had to switch back on every launch, so the mode is a setting now.
     val cfg by store.settings.collectAsStateWithLifecycle()
@@ -369,17 +380,25 @@ fun LibraryScreen(
     val bigType = LocalDensity.current.fontScale >= 1.5f
 
     @Composable fun Header() = Column {
-        KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp), leading = { CairnMark(size = 30) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // No mark beside the title: a 30dp glyph next to a 30sp word turns a title row into a business card, and the
+        // tab is already the app's name. The four actions are GLYPHS in that title row - they were four 44dp
+        // circles floating on the wash, two here and two down by the shelf, which read as stickers laid on the
+        // screenshot rather than a toolbar. A glyph in a 48dp tap box is the same target with no furniture.
+        KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Selection used to start only on a long press, which nothing on screen announced. Same mode,
                 // now with a door: the bar opens empty and asks for a book, so the next tap is not a guess.
                 if (books.isNotEmpty() && !selecting) {
                     KIconButton(
                         Icons.Default.Checklist, stringResource(R.string.s_select_books),
-                        { selecting = true; actions = null }, bordered = true,
+                        { selecting = true; actions = null },
                     )
                 }
-                KIconButton(Icons.Default.Search, stringResource(R.string.s_search_library), { searching = !searching; if (!searching) query = "" }, bordered = true)
+                KIconButton(Icons.Default.Search, stringResource(R.string.s_search_library), { searching = !searching; if (!searching) query = "" })
+                // Add moved up here from the shelf row: importing a book is a screen-level action, not a property
+                // of the list under it, and the shelf row now holds only what describes that list (count, sort,
+                // view mode).
+                KIconButton(Icons.Default.Add, stringResource(R.string.s_add_books), onAdd)
             }
         }
         if (searching) KField(query, { query = it }, Modifier.padding(top = 12.dp), placeholder = stringResource(R.string.search_hint), leading = Icons.Default.Search)
@@ -409,66 +428,33 @@ fun LibraryScreen(
                 }
             }
         }
-        // Want, Reading and Finished share one line, and whether they can is measured before the row is laid out
-        // rather than discovered by the row wrapping. Three naturally sized pills came to 390dp on a 411dp phone
-        // and dropped "Finished" onto a second row - the reported defect.
+        // Want, Reading and Finished are one control, on one line, the way the mockup draws them: a single track
+        // with three equal cells and the active one a raised pill. Three chips measured their own widths, and
+        // when they did not fit the row wrapped - "Finished" dropped to a second line on a 360dp phone at 1.5x.
+        // A cell cannot wrap; its weight fixes it at a third of the track, and the only thing that can give is
+        // the count.
         //
-        // The first attempt at this was a hard third of the screen each, which holds on 411dp and ellipsised
-        // "Readi... 1" and "Finish... 1" on 360dp. So the widths are measured with the text measurer in the same
-        // styles the chips draw with: counts if three cells hold them, the same three cells without counts if they
-        // do not (a filter still filters; its total is the luxury), and the wrapping row above 1.5x type, where a
-        // third of any phone cannot hold the word. Nothing is ellipsised on the way down.
-        //
-        // No "All" chip: the library opens showing everything, so a fourth chip could only offer a way back to
-        // where you started. Tapping the chip that is on turns it off - the row filters, and it unfilters.
+        // No "All" cell: the library opens showing everything, so it could only offer a way back to where you
+        // started. Tapping the cell that is on turns it off - the row filters, and it unfilters.
         val chips = listOf(
             Status.WANT to stringResource(R.string.s_want),
             Status.READING to stringResource(R.string.s_reading),
             Status.FINISHED to stringResource(R.string.s_finished),
         )
         val toggle = { s: Status -> status = if (status == s) null else s }
+        // The backup nudge below still measures its own row.
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
-        val available = (LocalConfiguration.current.screenWidthDp - 2 * Dim.screenPad).toFloat()
-        val chipLabel = KType.title.copy(fontWeight = FontWeight.SemiBold)
-        val chipCount = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        // 10dp padding a side when centred (see KChip), 7dp between label and count.
-        fun widthOf(text: String, count: Int?): Float {
-            val l = measurer.measure(AnnotatedString(text), chipLabel, density = density).size.width
-            val c = if (count == null) 0 else measurer.measure(AnnotatedString("$count"), chipCount, density = density).size.width + with(density) { 7.dp.roundToPx() }
-            return with(density) { (l + c + 20.dp.roundToPx()).toFloat() }
-        }
-        val cells = chips.size + (if (shelf != null) 1 else 0)
-        val gapsPx = with(density) { 8.dp.roundToPx() } * (cells - 1)
-        val shelfWidth = if (shelf == null) 0f else with(density) { measurer.measure(AnnotatedString(shelf!!), chipLabel, density = density).size.width + 20.dp.roundToPx() }.toFloat()
-        val withCounts = chips.sumOf { widthOf(it.second, statusCounts[it.first] ?: 0).toDouble() }.toFloat() + shelfWidth
-        val plain = chips.sumOf { widthOf(it.second, null).toDouble() }.toFloat() + shelfWidth
-        val room = with(density) { available.dp.toPx() } - gapsPx
-        val oneRow = room >= plain
-        val oneRowWithCounts = room >= withCounts
-        if (bigType || !oneRow) {
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (shelf != null) KChip(shelf!!, true, { onShelf(null) })
-                chips.forEach { (s, text) -> KChip(text, status == s, { toggle(s) }, count = statusCounts[s] ?: 0) }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (shelf != null) KChip(shelf!!, true, { onShelf(null) }, Modifier.weight(1f), centered = true)
-                chips.forEach { (s, text) ->
-                    KChip(
-                        text, status == s, { toggle(s) }, Modifier.weight(1f),
-                        count = if (oneRowWithCounts) statusCounts[s] ?: 0 else null, centered = true,
-                    )
-                }
-            }
-        }
+        // A shelf is a different axis, so it stays a chip of its own above the track rather than becoming a
+        // fourth cell that would squeeze three words into quarters.
+        if (shelf != null) KChip(shelf!!, true, { onShelf(null) }, Modifier.padding(top = 16.dp))
+        KSegmented(
+            chips.map { it.second },
+            chips.indexOfFirst { it.first == status },
+            { i -> if (i >= 0) toggle(chips[i].first) },
+            Modifier.padding(top = if (shelf != null) 10.dp else 16.dp),
+            counts = chips.map { statusCounts[it.first] ?: 0 },
+        )
         // Collections are one tap away instead of two screens: the same chips the sheets use. This row only
         // exists once there is a collection to show: it used to be here always, holding nothing but two buttons
         // and 66dp of a phone screen.
@@ -491,8 +477,7 @@ fun LibraryScreen(
         val quiet = maxOf(shelves.lastBackup, shelves.lastNudge)
         if (books.isNotEmpty() && System.currentTimeMillis() - quiet > 30L * 24 * 60 * 60 * 1000) {
             // One line, not a card: this used to be a heading, two lines of explanation and two buttons, about
-            // 190dp of the first screen for a chore nobody came here to do. The icon and the button say the same
-            // thing in a quarter of the height, and the shelf gets the rest.
+            // 190dp of the first screen for a chore nobody came here to do.
             // The sentence and the button compete for one line. "No backup in a while" wrapped to an orphan
             // "while" on a 360dp phone, with the button still holding two words - so the button is what
             // yields, measured here rather than discovered by the row wrapping. Same trade as the status
@@ -501,25 +486,54 @@ fun LibraryScreen(
             val nowW = measurer.measure(
                 AnnotatedString(stringResource(R.string.s_back_up_now)),
                 KType.button.copy(fontSize = 14.sp), density = density,
-            ).size.width + with(density) { 32.dp.roundToPx() }
-            // icon 18 + 10 gap, close 48, 8 between the button and the close, and the card's 12dp a side.
-            val fixed = with(density) { 116.dp.roundToPx() }
+            ).size.width + with(density) { 20.dp.roundToPx() }
+            // icon 18 + 10 gap, close 48, 8 between the link and the close.
+            val fixed = with(density) { 84.dp.roundToPx() }
             // maxWidth, not the screen width: the shot renderer draws into a canvas the configuration does
             // not know about, so a rule measured off the screen disagreed with the width it was drawn into.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
             val words = !bigType && with(density) { maxWidth.toPx() } - fixed - nowW >= nudgeW
-            KCard(Modifier.padding(top = 12.dp), padding = 12) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // A row, not a card, and a text link, not a filled pill. As a card with a mint CTA it was the
+            // loudest object on the first screen - above every book, on a screen nobody opened in order to
+            // back up. The sentence still says what is wrong and the link still says what fixes it; the
+            // accent is now spent on the one thing in the row that can be pressed.
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CloudOff, null, tint = K.amber, modifier = Modifier.size(18.dp))
                     Text(
                         stringResource(R.string.s_backup_nudge), style = KType.small,
                         modifier = Modifier.padding(start = 10.dp).weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    if (words) KButton(stringResource(R.string.s_back_up_now), onBackup, small = true)
-                    else KIconButton(Icons.Default.CloudUpload, stringResource(R.string.s_back_up_now), onBackup)
+                    if (words) {
+                        Box(
+                            Modifier.height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBackup),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.s_back_up_now),
+                                style = KType.button.copy(fontSize = 14.sp), color = A.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            )
+                        }
+                    }
                     KIconButton(Icons.Default.Close, stringResource(R.string.s_later), {
                         store.saveSettings { it.copy(lastNudge = System.currentTimeMillis()) }
                     })
+                }
+                // When the words do not fit beside the sentence the action goes under it, still in words.
+                // Degrading to a bare upload glyph left the only way to act on the row unnamed - a cloud with
+                // an arrow means backup to whoever already knows, and something else to everyone else.
+                if (!words) {
+                    Box(
+                        Modifier.padding(start = 28.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBackup),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            stringResource(R.string.s_back_up_now),
+                            style = KType.button.copy(fontSize = 15.sp), color = A.accent,
+                            modifier = Modifier.padding(end = 12.dp),
+                        )
+                    }
                 }
             }
             }
@@ -575,10 +589,15 @@ fun LibraryScreen(
                         }
                     }
                 }
-                // Add and the shelf/grid toggle live here, in the row that already owns the shelf's controls,
-                // instead of in a row of their own above it.
-                KIconButton(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(if (grid) R.string.s_switch_to_list else R.string.s_switch_to_grid), { grid = !grid; store.saveSettings { it.copy(grid = grid) } }, bordered = true)
-                KIconButton(Icons.Default.Add, stringResource(R.string.s_add_books), onAdd, bordered = true)
+                // The view-mode toggle stays in the row it describes - it is about the list, not the library - but
+                // as a glyph in the muted tint rather than a circle: it is the third-most-used control on the
+                // screen and it was wearing the same 44dp disc as search and add.
+                KIconButton(
+                    if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                    stringResource(if (grid) R.string.s_switch_to_list else R.string.s_switch_to_grid),
+                    { grid = !grid; store.saveSettings { it.copy(grid = grid) } },
+                    tint = K.mut,
+                )
             }
         }
     }
@@ -729,18 +748,35 @@ fun LibraryScreen(
             // The first library read is still running: show the header only, not the empty state, which
             // would flash before the grid appears.
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = Dim.screenPad.dp)) {
-                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp), leading = { CairnMark(size = 30) })
+                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp))
             }
         } else if (books.isEmpty()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = Dim.screenPad.dp)) {
-                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp), leading = { CairnMark(size = 30) })
+                // Same bare title as the loaded library. The mark used to sit here too, so the one screen where
+                // nobody has anything to read opened with the app's identity twice - a 30dp glyph beside the
+                // title and a 64dp one 56dp under it.
+                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp))
                 Column(Modifier.fillMaxWidth().padding(top = 56.dp, start = 12.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CairnMark(size = 64)
                     Text(stringResource(R.string.empty_title), style = KType.h2.copy(fontSize = 24.sp))
                     Text(stringResource(R.string.s_add_a_folder_to_watch_or_open_an_epub_fi), style = KType.body.copy(color = K.mut), modifier = Modifier.widthIn(max = 280.dp))
-                    Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         KButton(stringResource(R.string.add_folder), onPickFolder, icon = Icons.Default.Folder)
-                        KButton(stringResource(R.string.s_open_a_file), onPickBook, style = KButtonStyle.Secondary, icon = Icons.Default.Description)
+                        // One filled action, one way out. Two 50dp filled buttons stacked is no ranking: the
+                        // second is a link because it is the less likely of the two, and a link costs the eye
+                        // nothing when it is not the one being looked for.
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(Dim.radiusBtn.dp))
+                                .clickable(onClick = onPickBook),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Description, null, tint = A.accent, modifier = Modifier.size(18.dp))
+                            Text(
+                                stringResource(R.string.s_open_a_file),
+                                style = KType.button.copy(fontSize = 15.sp), color = A.accent,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                 }
             }

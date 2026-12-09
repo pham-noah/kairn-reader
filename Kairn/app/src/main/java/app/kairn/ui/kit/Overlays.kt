@@ -194,7 +194,11 @@ class ToastState {
         val scope = rememberCoroutineScope()
         val slop = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
         LaunchedEffect(stamp) { drag.snapTo(0f); if (message != null) { delay(lifeMs); dismiss() } }
-        AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+        AnimatedVisibility(
+            message != null, modifier,
+            enter = fadeIn(Motion.enter) + slideInVertically(Motion.enterInt) { it / 2 },
+            exit = fadeOut(Motion.fade) + slideOutVertically(Motion.exitInt) { it / 2 },
+        ) {
             // In Glass the pill is a piece of glass like everything else: the same rim, the same cast from the wash.
             // It keeps a near-opaque fill on purpose - a message that is hard to read over a book cover is not a
             // message - so the glass is in the edge and the tint, not in the transparency.

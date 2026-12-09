@@ -313,13 +313,13 @@ fun LensedSheetHost(
 
     fun close() {
         scope.launch {
-            progress.animateTo(0f, tween(180))
+            progress.animateTo(0f, Motion.sheet)
             onDismiss()
         }
     }
 
     LaunchedEffect(sheet != null) {
-        if (sheet != null) progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+        if (sheet != null) progress.animateTo(1f, Motion.sheet)
         // A sheet that closes itself from its own button (Save, Create, Delete) flips [sheet] to null without
         // going through close(), and progress used to stay at 1: the pane was gone but the lens kept its
         // render effect on the whole screen, so the app came back as a frozen blur. Reset it here, and the
@@ -399,7 +399,7 @@ fun LensedSheetHost(
                             onDragStart = {},
                             onDragEnd = {
                                 if (progress.value < 0.86f) close()
-                                else scope.launch { progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) }
+                                else scope.launch { progress.animateTo(1f, Motion.sheet) }
                             },
                             onVerticalDrag = { _, dy -> scope.launch { progress.snapTo((progress.value - dy / heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)) } },
                         )
@@ -434,7 +434,7 @@ fun LensedSheetHost(
                             onDragStart = {},
                             onDragEnd = {
                                 if (progress.value < 0.86f) close()
-                                else scope.launch { progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) }
+                                else scope.launch { progress.animateTo(1f, Motion.sheet) }
                             },
                             onVerticalDrag = { _, dy -> scope.launch { progress.snapTo((progress.value - dy / heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)) } },
                         )

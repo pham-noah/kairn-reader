@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = "Kairn"
 include(":app")
 include(":benchmark")
+include(":epubbench")

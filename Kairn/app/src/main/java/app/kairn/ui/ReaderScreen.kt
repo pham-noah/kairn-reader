@@ -217,7 +217,7 @@ internal fun ReaderScreen(
         // system's navigation inset once it is gone. A fixed value is only right in one of those states.
         val bottomPad = chromeBottomPad(ui.bars)
 
-        AnimatedVisibility(ui.bars, Modifier.align(Alignment.TopCenter), enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it }) {
+        AnimatedVisibility(ui.bars, Modifier.align(Alignment.TopCenter), enter = fadeIn(Motion.chrome) + slideInVertically(Motion.enterInt) { -it }, exit = fadeOut(Motion.fade) + slideOutVertically(Motion.exitInt) { -it }) {
             Column(Modifier.fillMaxWidth().background(colors.chrome).onGloballyPositioned {
                 // Its bottom edge is where the page begins: a flick on the bar is the bar's, not a page turn.
                 ui.topChromeBottomPx = it.boundsInRoot().bottom
@@ -256,7 +256,7 @@ internal fun ReaderScreen(
         // While the bars are hidden there is nothing to protect (and the bar is out of composition): the
         // whole window is page, apart from the pill.
         LaunchedEffect(ui.bars) { if (!ui.bars) { ui.chromeTopPx = Float.MAX_VALUE; ui.topChromeBottomPx = 0f } }
-        AnimatedVisibility(ui.bars, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+        AnimatedVisibility(ui.bars, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Motion.chrome) + slideInVertically(Motion.enterInt) { it }, exit = fadeOut(Motion.fade) + slideOutVertically(Motion.exitInt) { it }) {
             Column(Modifier.fillMaxWidth().background(colors.chrome).onGloballyPositioned { ui.chromeTopPx = it.positionInRoot().y }) {
                 HorizontalDivider(color = colors.line)
                 Column(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 10.dp)) {

@@ -1053,5 +1053,80 @@ the engine thread gone after leaving the reader.
 **Not measured:** no physical phone. Sub-500ms motion, real TTS latency and audio output are unobserved; the
 pause button could not be driven from the shell because the reader's bars fold about four seconds after a touch.
 On a synthetic 2.8M-character chapter the split still takes a long time - off the UI thread now, so it waits
-rather than freezes, but it is not fast. `Restore from a file`'s picker never rendered in three attempts and is
-still unverified.
+rather than freezes, but it is not fast. `Restore from a file`'s picker never rendered in three attempts and is still unverified.
+
+## 1.2.1 — released 2026-12-09
+
+**What this release is.** The ten commits that 1.2.0 stopped short of. 1.2.0 was cut on 2026-12-08 from the
+working tree as it stood that morning; ten commits landed in the private repo afterwards (`5685de8`..
+`d125dec`) and never reached the mirror, so the app in the store download is missing the status track, the
+Solid palette, the Motion table, the header pass, the search-sheet crash fix and two locales' wording. A
+published asset is not replaced, so those ten commits ship here as 1.2.1 / versionCode 33. The full story is
+`kairn-release-notes-1.2.1.md`; the user-facing lines are
+`fastlane/metadata/android/en-US/changelogs/33.txt`, and `changelogs/32.txt` was corrected to describe what
+1.2.0's APK actually contains rather than what the tree did.
+
+- **The status filter is one track**: Want / Reading / Finished as three equal segmented cells with counts,
+  replacing three chips that measured their own words and wrapped at 1.5x on a 360dp phone. The chosen cell
+  now uses the same near-white pill and dark ink as the shelf chip above it, in Glass and in Solid, and the
+  glass track gained the hairline its well never had over a sheet's panel.
+- **`object Motion`** states the six specs the app needs (damping ratio and response, converted once) and
+  everything interactive reads from it. Three screens stopped spending the accent on things that do not act.
+- **Solid has its own material** (#1C1C1E card, #3A3A3C hairline, wash at 45%) instead of reusing the glass
+  palette; the library header's four 44dp circles are glyphs in 48dp boxes and Add moved to the toolbar; the
+  empty library stops drawing its mark twice and Collections stops ringing its Add in a disc.
+- **The backup nudge is a row**, not a card: glyph, sentence, text link, dismiss. A 46dp cover keeps its
+  colour and drops the 7sp generated title.
+- **The search sheet's duplicate layout key crash is fixed**, its results take precedence over the
+  three-letter note, and its chapter label prints once per chapter.
+- **Rows under large type**: the nudge's CTA drops to its own line in words instead of becoming a bare glyph,
+  and grid titles reserve two lines so authors line up.
+- **Finnish and Japanese** stop naming a half-read book with the same word as the Finished filter — `luettu`
+  and `読了` become a bare `42 %` and `読了率42%`.
+- **Landscape and Japanese-at-1.5x were photographed for the first time** (891x411, and a 360dp phone), and
+  `tools/reader-page.py` draws the reader's page as HTML so its measure is countable: 51 characters a line at
+  411dp, all three presets inside the 32-52 band.
+
+**Engineering change in the same span.** `SearchIndex.searchIn`'s substring scan is `SearchScan.scan` now -
+pure, no Context, disk or Readium - and `Kairn/epubbench` is a host-JVM module (not shipped) whose
+`syncShipped` task copies `Words.kt`, `EpubMeta.kt` and `SearchScan.kt` in byte-identical, so a profiler
+measures the app's own code. No port was adopted on a speed claim: `Words.count` measured a tie against
+Rust (24.8-27.0 µs against 26.1-26.7 over 539 chapter arrays). `.fast/` (169 MB of recordings) is gitignored.
+
+The reader's tap bands are `ReaderLogic.tapAction` now. They were written out twice in the Readium tap
+listener - a scroll-mode branch and a paging branch, the RTL mirror spelled out in both - and nothing tested
+either copy: `ReaderTapZoneTest` proves two of the four paths on a device and nothing proved the boundaries,
+the middle, or "a chapter too short to scroll keeps its edges". Seven JVM tests pin the rule now
+(`ReaderTapZoneLogicTest`), including the degenerate zero-width layout, and the listener is a `when` over its
+answer. No behaviour changed: same bands, same RTL mirror, same scroll-mode exception.
+
+The volume rocker's gate is `ReaderLogic.volumeTurn` for the same reason: the three-part condition lived in
+`onKeyDown`, the release swallowed the keys again by a copy of it, and neither had a test - so "a page turn
+must not fire while the search field or the note editor has the keyboard" was checked by typing on a phone.
+Five JVM tests (`ReaderVolumeKeyTest`) pin it, both handlers read the same answer, and the release still
+swallows exactly the presses the press took. No behaviour changed.
+
+**Verified on this tree, 2026-12-09:** `tools/gate.sh full` — BUILD SUCCESSFUL in 2m 27s, **434 tests,
+0 failures** (377 ran, 57 skipped — all `Shots`), `lintDebug` **0 errors, 30 warnings, 1 hint**, and
+`:app:assembleDebugAndroidTest` compiled, which is the check an interface change needs.
+`:epubbench:compileKotlin` green on its own.
+
+**Distribution.** `:app:assembleRelease` (3m 50s) produced `app-release.apk`, 6,552,016 bytes, sha256
+`d426b1d944bfd206bc6d9ba64b0979d8d4f83eb40ca79d6f2aa1015f2b6f3fb4`, signed with the same key as every
+release since 1.1.8 — certificate SHA-256 `69086f40825469ad5b504878e27571d063af33e3ee79d15a42c25735cfb49f8c`,
+`CN=Kairn`, checked with `apksigner verify --print-certs` against the published 1.2.0 asset. Badging reads
+`app.kairn 33 / 1.2.1`, minSdk 26, targetSdk 36, four ABIs. Published as `Kairn-1.2.1.apk` on
+`pham-noah/kairn-reader` from tag `v1.2.1`, whose tree is the mirror of the private commit tagged `v1.2.1`.
+
+**On a device, same day:** the tap bands were exercised on a fresh Android 15 AVD (`kairn-35`, x86_64
+google_apis), not on a phone: `app.kairn.ui.ReaderTapZoneTest` 2/2 - a right-edge tap pages forward in a
+left-to-right book and a left-edge tap pages forward in a right-to-left one, asserted on the saved position -
+plus `ReaderBackDeviceTest`, `TtsFollowBehindLockTest` and `SpeechServiceDeviceTest`, each BUILD SUCCESSFUL.
+That covers the gesture surface and the read-aloud handoff on a real Android runtime. It does not cover feel:
+haptics, motion and the lens are unobserved, and an emulator is not the device the shelf is judged on.
+
+**Prepared, not released.** `versionName`/`versionCode` (1.2.0 / 32) were committed in `628a5d0`. There is
+no tag, no signed APK, and `fdroid/app.kairn.yml`'s `commit:` is a placeholder until the mirror tag is cut.
+The asset's byte count, md5 and signer digest are pending the signed build and are deliberately absent here
+rather than guessed. No device pass has been run on 1.2.0: every number above is JVM or lint, and motion,
+haptics and the lens's feel are unobserved on a phone.

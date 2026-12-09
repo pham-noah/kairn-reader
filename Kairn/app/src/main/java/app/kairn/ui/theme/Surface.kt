@@ -351,10 +351,16 @@ fun Modifier.ambientWash(strength: Float = 1f): Modifier {
     // (Solid needs more, a preview wants a readable amount) times what the reader asked for.
     val base = LocalWash.current
     val user = LocalWashStrength.current
+    // The paper under the wash is the style's own: near-black for Solid, the glass base for Glass. The wash itself
+    // is the same recipe either way - it is the one thing the two modes share - but Solid damps it: a mint bloom
+    // at full strength over a near-black page is a green wall with black tiles on it, which is neither style.
+    // Half strength keeps the tint as a ground note instead of letting it own the screen.
+    val paper = if (glass) K.bg else Solid.bg
+    val wet = strength * if (glass) 1f else 0.45f
     return this.drawWithCache {
-        val wash = base.scaled(strength * user)
+        val wash = base.scaled(wet * user)
         onDrawWithContent {
-            drawRect(K.bg)
+            drawRect(paper)
             paintWash(wash)
             drawContent()
         }
@@ -447,17 +453,30 @@ fun Modifier.glassShadow(elevation: Dp, color: Color = Color.Black, shape: Shape
  * the bottom, and a tight shadow instead of a soft one. Flat grey plus a 1dp outline was the whole of Solid before,
  * and it read as a box drawn on the background rather than a surface with weight.
  */
+fun solidTone(c: Color): Color = when (c) {
+    K.bg -> Solid.bg
+    K.surf -> Solid.surf
+    K.surf2 -> Solid.surf2
+    K.line -> Solid.line
+    K.switchOff -> Solid.switchOff
+    else -> c
+}
+
 fun Modifier.solidSurface(shape: Shape, fill: Color = K.surf, elevation: Dp = 4.dp): Modifier = this
     .glassShadow(elevation, shape = shape)
     .clip(shape)
     .background(
-        Brush.verticalGradient(0f to lerp(fill, Color.White, 0.055f), 0.55f to fill, 1f to lerp(fill, Color.Black, 0.03f)),
+        Brush.verticalGradient(
+            0f to lerp(solidTone(fill), Color.White, 0.055f),
+            0.55f to solidTone(fill),
+            1f to lerp(solidTone(fill), Color.Black, 0.03f),
+        ),
         shape,
     )
     .border(
         1.dp,
         Brush.verticalGradient(
-            0f to Color(0x26FFFFFF), 0.55f to K.line, 1f to K.line.copy(alpha = 0.55f),
+            0f to Color(0x26FFFFFF), 0.55f to solidTone(K.line), 1f to solidTone(K.line).copy(alpha = 0.55f),
         ),
         shape,
     )

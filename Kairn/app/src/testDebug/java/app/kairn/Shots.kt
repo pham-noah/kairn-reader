@@ -167,7 +167,10 @@ class Shots {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.setContent {
             KairnTheme(
-                glass = true, ambient = ambient, accent = accent, coverAccent = coverAccent,
+                // KAIRN_SHOT_SOLID=1 shoots the same screens in the Solid style. Every chrome change has to be
+                // looked at both ways (the two modes share the wash and nothing else), and a review copy that
+                // only ever renders Glass cannot show what Solid did.
+                glass = System.getenv("KAIRN_SHOT_SOLID") != "1", ambient = ambient, accent = accent, coverAccent = coverAccent,
                 washStrength = washStrength, washHue = washHue,
             ) {
                 // The shell paints K.bg behind every screen; a shot that skipped it drew the app's near-white
@@ -433,12 +436,57 @@ class Shots {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
     }
 
+    // The filter's own chosen state, which no shot had ever shown: the mint cell, the count inside it, and the
+    // list underneath reduced to the one book it keeps.
+    @Test fun library_filter() = shoot("library-filter", 822, 1782) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {}, initialStatus = Status.READING)
+    }
+
+    // A shelf selected: the status control gains a chip above it, and the collections row below keeps saying
+    // which shelf is on.
+    @Test fun library_shelf() = shoot("library-shelf", 822, 1782) {
+        LibraryScreen(storeCols(5), "Shadow Slave", {}, {}, {}, {}, {})
+    }
+
+    // Japanese at 1.5x on a 360dp phone: the widest labels in the app in the tightest track. 読書中 is three
+    // full-width glyphs where "Reading" is seven narrow ones, so this is where a cell runs out of room first.
+    @Config(qualifiers = "ja-rJP-w360dp-h720dp-xhdpi")
+    @Test fun library_ja_big() = shoot("library-ja-big", 720, 1440, fontScale = 1.5f) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
     @Config(qualifiers = "w600dp-h900dp-xhdpi")
     @Test fun reader_wide() = shoot("reader-wide", 1200, 1600) {
         ReaderScreen(ui(), readerUi(ThemeId.LIGHT), isTablet = true, toast = ToastState(), act = NoReader, wpm = 240)
     }
 
+    // Rotated. Every shot in this file is portrait, and rotation is not a resize: the width the library is
+    // handed decides whether the filter fits with its counts, the reader decides whether it has a spread, and a
+    // sheet that is 3400dp tall when standing has to become something else when it is only 411dp tall.
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun library_land() = shoot("library-land", 1782, 822) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun reader_land() = shoot("reader-land", 1782, 822) {
+        ReaderScreen(ui(), readerUi(ThemeId.LIGHT), isTablet = true, toast = ToastState(), act = NoReader, wpm = 240)
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun display_sheet_land() = shoot("sheet-display-land", 1782, 1000) {
+        Column(Modifier.padding(horizontal = Dim.screenPad.dp).padding(top = 8.dp)) {
+            DisplaySheet(ReaderPrefs(), {}, onReset = {}, onApplyToAll = {}, maxHeight = 1000.dp)
+        }
+    }
+
     @Test fun library_narrow() = shoot("library-narrow", 720, 1200) {
+        LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
+    // 360dp at 1.5x type, which is the case where a row measured against the words "Back up now" runs out of
+    // room: the nudge is the one control that measures its own label before laying out.
+    @Test fun library_narrow_big() = shoot("library-narrow-big", 720, 1400, fontScale = 1.5f) {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
     }
 

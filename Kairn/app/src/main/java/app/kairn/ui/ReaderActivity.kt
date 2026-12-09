@@ -291,23 +291,14 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         n.addInputListener(object : InputListener {            // R-07: tap zones
             override fun onTap(event: TapEvent): Boolean {
                 ui.touches++                    // a tap is attention: the auto-hide count starts again
-                // Scroll mode has no pages: a tap only shows/hides the bars, unless the chapter is
-                // too short to scroll, in which case the edge zones stay live so it is not a dead end.
-                if (ui.prefs.scroll) {
-                    if (canScrollChapter) { toggleBars(); return true }
-                    val w0 = container.width.toFloat(); val x0 = event.point.x
-                    when {
-                        x0 < w0 * 0.3f -> if (rtl) n.goForward(true) else n.goBackward(true)
-                        x0 > w0 * 0.7f -> if (rtl) n.goBackward(true) else n.goForward(true)
-                        else -> toggleBars()
-                    }
-                    return true
-                }
-                val w = container.width.toFloat(); val x = event.point.x
-                when {
-                    x < w * 0.3f -> if (rtl) n.goForward(true) else n.goBackward(true)
-                    x > w * 0.7f -> if (rtl) n.goBackward(true) else n.goForward(true)
-                    else -> toggleBars()
+                // R-07: a third of the width each side pages, the middle turns the bars. Scroll mode has no
+                // pages, so while the chapter actually scrolls the edges are inert - but a chapter too short
+                // to scroll keeps them, or the page is a dead end. The rule is ReaderLogic.tapAction.
+                val w = container.width.toFloat()
+                when (ReaderLogic.tapAction(event.point.x, w, rtl, ui.prefs.scroll, canScrollChapter)) {
+                    ReaderLogic.TapAction.BACK -> n.goBackward(true)
+                    ReaderLogic.TapAction.FORWARD -> n.goForward(true)
+                    ReaderLogic.TapAction.CHROME -> toggleBars()
                 }
                 return true
             }
@@ -546,14 +537,26 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     // R-07: volume-key page turns. Not while a sheet is open: the search field and the note editor are in
     // this window, and a page turn must not fire while the reader is typing.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (app.store.settings.value.volumeKeys && nav != null && ui.sheet == ReaderSheet.NONE) when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> { nav!!.goBackward(true); return true }
-            KeyEvent.KEYCODE_VOLUME_DOWN -> { nav!!.goForward(true); return true }
+        val turn = ReaderLogic.volumeTurn(
+            up = keyCode == KeyEvent.KEYCODE_VOLUME_UP,
+            down = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN,
+            enabled = app.store.settings.value.volumeKeys,
+            sheetOpen = ui.sheet != ReaderSheet.NONE,
+        )
+        val navigator = nav
+        if (turn != ReaderLogic.VolumeTurn.NONE && navigator != null) {
+            if (turn == ReaderLogic.VolumeTurn.BACK) navigator.goBackward(true) else navigator.goForward(true)
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        if (app.store.settings.value.volumeKeys && ui.sheet == ReaderSheet.NONE && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) true
+        // Swallowed for the same gate that took the press, so a page turn never leaves a volume change behind it.
+        if (ReaderLogic.volumeTurn(
+                keyCode == KeyEvent.KEYCODE_VOLUME_UP, keyCode == KeyEvent.KEYCODE_VOLUME_DOWN,
+                app.store.settings.value.volumeKeys, ui.sheet != ReaderSheet.NONE,
+            ) != ReaderLogic.VolumeTurn.NONE
+        ) true
         else super.onKeyUp(keyCode, event)
 
     // Scroll mode: the pager pages on a sideways wobble, so a long horizontal drag is handled here.

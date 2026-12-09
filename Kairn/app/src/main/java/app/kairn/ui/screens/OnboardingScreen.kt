@@ -37,8 +37,10 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().background(K.bg).statusBarsPadding().navigationBarsPadding().padding(start = 28.dp, end = 28.dp, top = 56.dp, bottom = 28.dp)) {
         // Skip lives up here with the page dots. Under the primary button it was a grey word 60dp from a
         // thumb already on "Next", for an action that undoes the flow.
+        // Skip is the only thing above the content. The progress dots moved down into the footer, where the
+        // action is: at the top they were a second, competing indicator on a screen that can only be one of three
+        // things, and "how far in am I" belongs beside "what happens next", not beside "leave".
         Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(3) { i -> Box(Modifier.height(8.dp).width(if (i == step) 26.dp else 8.dp).clip(RoundedCornerShape(8.dp)).background(if (i == step) A.accent else Color(0xFF313940))) ; Spacer(Modifier.width(8.dp)) }
             Spacer(Modifier.weight(1f))
             Text(
                 stringResource(if (step < 2) R.string.s_skip else R.string.s_skip_for_now),
@@ -58,7 +60,9 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
                     Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         listOf(R.string.s_bullet_no_account, R.string.s_bullet_airplane, R.string.s_bullet_free).forEach {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, null, tint = A.accent, modifier = Modifier.size(20.dp)); Text(stringResource(it), fontWeight = FontWeight.Medium, color = K.txt)
+                                // Muted, not accent: a check is a statement, not an action, and the accent on
+                                // this page belongs to Next alone.
+                                Icon(Icons.Default.Check, null, tint = K.mut, modifier = Modifier.size(20.dp)); Text(stringResource(it), fontWeight = FontWeight.Medium, color = K.txt)
                             }
                         }
                     }
@@ -88,7 +92,18 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
             }
         }
         }   // Box
-        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Three dots that say which of the three pages this is, directly above the button that changes it.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                repeat(3) { i ->
+                    Box(
+                        Modifier.height(8.dp).width(if (i == step) 26.dp else 8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (i == step) A.accent else K.line),
+                    )
+                    if (i < 2) Spacer(Modifier.width(8.dp))
+                }
+            }
             KButton(if (step < 2) stringResource(R.string.s_next) else stringResource(R.string.s_add_your_first_books), { if (step < 2) step++ else onFinish(true) })
         }
     }

@@ -273,7 +273,9 @@
     <string name="s_list_broken">開けません</string>
     <string name="s_list_finished">読了</string>
     <string name="s_list_not_started">未読</string>
-    <string name="s_list_percent_read">%1$d%%読了</string>
+    <!-- Not "%1$d%%読了": 読了 alone is the name of the Finished filter (s_finished), so a row at 42% read
+         claimed the status it is still working towards. 読了率 is the rate, not the state. -->
+    <string name="s_list_percent_read">読了率%1$d%%</string>
     <string name="s_no_collections_hint">コレクションはまだありません。「コレクション」タブで作成できます。</string>
     <string name="s_no_collections_here">コレクションはまだありません。ここで作成できます。</string>
     <string name="s_no_tags_yet">タグはまだありません。</string>
