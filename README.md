@@ -221,3 +221,11 @@ Newsreader, also OFL; its licence and copyright notice ship in the APK at `asset
 ## Licence
 
 Apache-2.0 — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+
+
+## Working with agents
+
+Read this README and [`AGENTS.md`](AGENTS.md) before changing anything: a pre-tool-call hook in the
+maintainer's agent workspace refuses every call into this repo until both files have been read that
+session. Code lookup on this tree is **CodeGraph first** (`mcp__codegraph__codegraph_explore`), with
+Gortex second for impact and edit checks.
