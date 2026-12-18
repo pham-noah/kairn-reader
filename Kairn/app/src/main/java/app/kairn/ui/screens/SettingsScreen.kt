@@ -377,7 +377,9 @@ fun SettingsScreen(
     val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { null }
     val stats by store.stats.collectAsStateWithLifecycle()
     val books by store.books.collectAsStateWithLifecycle()
-    val finishedCount = remember(books) { books.count { it.status == Status.FINISHED } }
+    // Recorded finishes plus any finished-by-status book never recorded (finished before the record
+    // existed). Union, so the count never goes backwards when a book is un-marked or re-read.
+    val finishedCount = remember(books, stats) { (books.filter { it.status == Status.FINISHED }.map { it.id }.toSet() + stats.finished).size }
     // One line of proof that the record exists, so the row is worth tapping.
     val statsSub = if (stats.totalMinutes() == 0) stringResource(R.string.s_no_reading_yet)
                    else pluralStringResource(R.plurals.reading_today, stats.minutesToday(), stats.minutesToday(), stats.streak())
@@ -731,6 +733,7 @@ fun SettingsScreen(
                         if (v) onScan()
                     })
                 }
+                KRow(stringResource(R.string.s_resume_card), subtitle = stringResource(R.string.s_resume_card_hint), divider = true) { KSwitch(s.resumeCard, { v -> store.saveSettings { it.copy(resumeCard = v) } }) }
                 KRow(stringResource(R.string.s_watched_folders), subtitle = pluralStringResource(R.plurals.folders_count, folders, folders), divider = true, onClick = onWatchedFolders) { KChevron() }
             }
         }

@@ -13,9 +13,20 @@ import org.readium.r2.shared.publication.Locator
  */
 internal class ReaderWriter(private val store: Store, private val bookId: String) {
 
-    /** R-09. Reaching the end is what finishes a book; nothing else sets FINISHED. */
-    fun savePosition(loc: Locator) {
+    /**
+     * R-09. Reaching the end is what finishes a book. Saving a position away from the end of a finished
+     * book is a re-read, so it flips FINISHED back to READING: the book is open again, in progress, and
+     * the shelf is allowed to offer it. (It used to be left FINISHED, which meant a finished book
+     * reopened at its own end and stayed finished however far back the reader went.)
+     *
+     * Returns true exactly when this save is the moment the book became finished - the end was reached
+     * and the record was not already FINISHED - so the caller can say so once, and remember the finish
+     * in the reading record. A re-read that reaches the end again returns true again; the record keeps
+     * the book once either way.
+     */
+    fun savePosition(loc: Locator): Boolean {
         val atEnd = (loc.locations.totalProgression ?: 0.0) >= 0.99
+        val wasFinished = store.get(bookId)?.status == Status.FINISHED
         store.savePosition(bookId) {
             it.copy(
                 locator = loc.toJSON().toString(),
@@ -24,12 +35,16 @@ internal class ReaderWriter(private val store: Store, private val bookId: String
                 broken = false,
                 status = when {
                     atEnd -> Status.FINISHED
-                    it.status == Status.NONE || it.status == Status.WANT -> Status.READING
-                    else -> it.status      // a manual status (and a re-read of a finished book) is left alone
+                    it.status == Status.NONE || it.status == Status.WANT || it.status == Status.FINISHED -> Status.READING
+                    else -> it.status      // READING stays READING; a manual WANT was handled above
                 },
             )
         }
+        return atEnd && !wasFinished
     }
+
+    /** DS-02: the finish is remembered, once, beside the minutes. Called by the reader at the moment above. */
+    fun recordFinished() = store.saveStats { it.recordFinished(bookId) }
 
     /** R-10: the reading settings are per book. */
     fun savePrefs(p: ReaderPrefs) = store.update(bookId) { it.copy(prefs = p) }

@@ -243,6 +243,7 @@ data class AppSettings(
     val lastBackup: Long = 0,                 // DS-01: shown on the Backup screen
     val lastNudge: Long = 0,                  // when the "you have not backed up" card was dismissed
     val grid: Boolean = true,               // the shelf's view mode; a list stays a list after a relaunch
+    val resumeCard: Boolean = true,         // the one open loop on the library: the last book, named where you left it
     val sort: String = "RECENT",            // and so does the order, and which way round it runs
     val sortFlipped: Boolean = false,
     val readingWpm: Int = 240,               // the reader's own pace, for "min left"
@@ -287,6 +288,7 @@ data class AppSettings(
         .put("washStrength", washStrength.toDouble()).put("washHue", washHue)
         .put("glassFlow", glassFlow.toDouble())
         .put("grid", grid).put("sort", sort).put("sortFlipped", sortFlipped)
+        .put("resumeCard", resumeCard)
         .put("autoMode", autoMode).put("nightFrom", nightFrom).put("nightTo", nightTo)
         .put("dailyGoal", dailyGoal)
         .put("folders", JSONArray(folders.map {
@@ -331,6 +333,9 @@ data class AppSettings(
                     saved + BarItem.entries.filterNot { it in saved }
                 } ?: BarItem.DEFAULT_ORDER,
                 grid = o.optBoolean("grid", d.grid),
+                // A file written before the card existed has no key: the card is the default, so its absence
+                // reads as on rather than as a choice nobody made.
+                resumeCard = o.optBoolean("resumeCard", d.resumeCard),
                 // Kept as the name the shelf wrote: the order is the shelf's enum, and a name this version does
                 // not know falls back to recent where the shelf reads it, not here.
                 sort = o.optString("sort", d.sort),

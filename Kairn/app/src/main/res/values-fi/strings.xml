@@ -134,6 +134,10 @@
     <string name="s_your_note">Muistiinpanosi</string>
     <string name="toast_note_saved">Muistiinpano tallennettu</string>
     <string name="toast_note_updated">Muistiinpano päivitetty</string>
+    <string name="toast_finished">Valmis</string>
+    <string name="toast_finished_next">Valmis — sarjan seuraava osa valmiina</string>
+    <string name="s_read_again">Lue uudelleen</string>
+    <string name="s_next_in_series">Sarjan seuraava</string>
     <string name="toast_bookmark_added">Kirjanmerkki lisätty</string>
     <string name="toast_bookmark_removed">Kirjanmerkki poistettu</string>
     <string name="toast_deleted">%1$s poistettu</string>
@@ -529,4 +533,7 @@
     <string name="s_glass_flow">Virtaus</string>
     <string name="s_still">Paikallaan</string>
     <string name="s_remove_from_library_body">Kirja poistuu kirjastosta. Tiedostoon ei kosketa.</string>
+    <string name="s_resume_card">Jatka-kortti</string>
+    <string name="s_resume_card_hint">Kirja, jossa olit, ja kohta johon jäit, kirjastosi yläreunassa. Katkaise se pitääksesi vain hyllyn.</string>
+    <string name="s_resume_at">Jatka kohdasta %1$s</string>
 </resources>

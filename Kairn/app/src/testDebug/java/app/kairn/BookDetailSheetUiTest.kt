@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,6 +69,32 @@ class BookDetailSheetUiTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test fun a_finished_book_says_read_again_not_continue() {
+        val store = newStore()
+        kotlinx.coroutines.runBlocking { store.load() }
+        val done = Book("b9", "Done Book", "Author", "file:///done.epub", status = Status.FINISHED, progress = 1f)
+        store.put(done)
+        var readAgain = false
+        var opened = false
+        compose.setContent {
+            KairnTheme {
+                BookDetailContent(
+                    book = done, store = store, size = 0, expanded = false, wpm = 240,
+                    onExpand = {}, onExport = {}, onToggleFinished = {},
+                    onOpen = { opened = true }, onReadAgain = { readAgain = true },
+                    onEdit = {}, onRemove = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        // The defect: "Continue reading" at 100% reopened the book at its own end.
+        compose.onAllNodesWithText("Continue reading").assertCountEquals(0)
+        compose.onNodeWithText("Read again").performClick()
+        compose.waitForIdle()
+        assertTrue("Read again reached its callback", readAgain)
+        assertTrue("the finished book did not open as a continuation", !opened)
     }
 
     @Test fun a_series_book_says_which_part_it_is() {

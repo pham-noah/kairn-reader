@@ -131,6 +131,10 @@
     <string name="s_your_note">你的笔记</string>
     <string name="toast_note_saved">笔记已保存</string>
     <string name="toast_note_updated">笔记已更新</string>
+    <string name="toast_finished">已读完</string>
+    <string name="toast_finished_next">已读完——系列的下一本已就绪</string>
+    <string name="s_read_again">重新阅读</string>
+    <string name="s_next_in_series">系列下一本</string>
     <string name="toast_bookmark_added">已添加书签</string>
     <string name="toast_bookmark_removed">已移除书签</string>
     <string name="toast_deleted">已删除%1$s</string>
@@ -514,4 +518,7 @@
     <string name="s_glass_flow">流动</string>
     <string name="s_still">静止</string>
     <string name="s_remove_from_library_body">这本书会从书架移除。文件本身不会被改动。</string>
+    <string name="s_resume_card">继续阅读卡片</string>
+    <string name="s_resume_card_hint">显示你上次阅读的书及停留位置，位于书架顶部。关闭后仅保留书架。</string>
+    <string name="s_resume_at">从%1$s继续</string>
 </resources>

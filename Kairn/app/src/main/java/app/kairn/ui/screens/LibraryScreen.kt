@@ -73,6 +73,9 @@ import app.kairn.data.EpubMeta
 import app.kairn.data.Status
 import app.kairn.data.Store
 import app.kairn.ui.kit.*
+import app.kairn.ui.theme.glass
+import app.kairn.ui.theme.glassSurface
+import app.kairn.ui.theme.solidSurface
 import app.kairn.ui.theme.A
 import app.kairn.ui.theme.Dim
 import app.kairn.ui.theme.K
@@ -228,6 +231,8 @@ fun LibraryScreen(
     onOpen: (Book) -> Unit, onAdd: () -> Unit, onPickFolder: () -> Unit, onPickBook: () -> Unit,
     onBackup: () -> Unit = {},
     onOpenAt: (Book, String) -> Unit = { _, _ -> },
+    /** "Read again": open a finished book at page one. The AppShell turns this into EXTRA_RESTART. */
+    onReadAgain: (Book) -> Unit = {},
     /** The book's own page needs to re-read an OPF imported before 1.0; null in tests. */
     library: app.kairn.data.Library? = null,
     /**
@@ -329,6 +334,16 @@ fun LibraryScreen(
             books.filter { it.lastRead > 0 && !it.missing && !it.broken && it.status != Status.FINISHED }
                 .sortedByDescending { it.lastRead }
                 .take(8)
+        }
+    }
+    // The one open loop: the most recent book that is still unfinished. A finished or missing newest book
+    // steps aside for the next one, so there is always exactly one place to go back to - the cliffhanger
+    // the shelf below is a list of, made into a single door. Off (or nothing left to resume) draws nothing
+    // and the shelf below carries the library as it always did.
+    val resumeBook by remember {
+        derivedStateOf {
+            books.filter { it.lastRead > 0 && !it.missing && !it.broken && it.status != Status.FINISHED }
+                .maxByOrNull { it.lastRead }
         }
     }
     val shown by remember {
@@ -538,6 +553,7 @@ fun LibraryScreen(
             }
             }
         }
+        if (cfg.resumeCard && resumeBook != null && !filtering) ResumeCard(resumeBook!!, store, actions_, cfg.readingWpm)
         if (recent.isNotEmpty() && !filtering) ContinueShelf(recent, store, actions_)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp, start = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // weight(1f): with the two icon buttons now on this row the count and the sort label ran together
@@ -665,6 +681,7 @@ fun LibraryScreen(
                 book = detailBook, store = store, library = library,
                 onClose = { details = null },
                 onOpen = { details = null; currentOpen(detailBook) },
+                onReadAgain = { details = null; onReadAgain(detailBook) },
                 onEdit = { details = null; editing = detailBook },
                 onRemove = { store.remove(detailBook.id); details = null; toast.show(removedToast) },
             )
@@ -910,12 +927,15 @@ fun LibraryScreen(
             book = cur, store = store, library = library,
             onClose = { details = null },
             onOpen = { details = null; currentOpen(cur) },
+            onReadAgain = { details = null; onReadAgain(cur) },
             onEdit = { details = null; editing = cur },
             onRemove = { store.remove(cur.id); details = null; toast.show(removedToast) },
         )
     }
     if (statsOpen) {
-        val finished = books.count { it.status == Status.FINISHED }
+        // The recorded finishes, plus any book whose status says finished but was never recorded (it
+        // reached the end before the record existed). Union, so the count never goes backwards.
+        val finished = (books.filter { it.status == Status.FINISHED }.map { it.id }.toSet() + stats.finished).size
         StatsSheet(stats, finished, cfg.dailyGoal, { g -> store.saveSettings { it.copy(dailyGoal = g) } }) { statsOpen = false }
     }
     }
@@ -933,6 +953,95 @@ private fun NoMatches(onClear: () -> Unit) =
         Text(stringResource(R.string.s_try_another_search_or_clear_the_filters), style = KType.body.copy(color = K.mut))
         KButton(stringResource(R.string.s_clear_filters), onClear, style = KButtonStyle.Secondary, small = true)
     }
+
+
+/** The chapter the saved locator names, or null: a book opened before titles were kept has none. */
+private fun locatorTitle(locator: String?): String? =
+    locator?.let { runCatching { org.json.JSONObject(it).optString("title").takeIf { t -> t.isNotBlank() } }.getOrNull() }
+
+/**
+ * Where the book was left, named: the chapter when the locator carries one, else the percentage, else
+ * nothing. A label that says only "continue" asks the reader to remember what they were in; this one
+ * answers before the tap.
+ */
+private fun resumeWhere(b: Book): String? {
+    val pct = (b.progress.coerceIn(0f, 1f) * 100).roundToInt()
+    return locatorTitle(b.locator) ?: pct.takeIf { it > 0 }?.let { "$it%" }
+}
+
+/** "42% · 2 h 10 min left", from the book's own word count at the reader's pace; the percent alone when unmeasured. */
+@Composable
+private fun resumeProgressLine(b: Book, wpm: Int): String {
+    val pct = (b.progress.coerceIn(0f, 1f) * 100).roundToInt()
+    val minutes = app.kairn.ui.ReaderLogic.minutesLeftInBook(b.words, b.progress, wpm) ?: return "$pct%"
+    val left = when {
+        minutes <= 0 -> stringResource(R.string.time_left_under_a_min)
+        minutes < 60 -> stringResource(R.string.time_left_mins, minutes)
+        else -> stringResource(R.string.time_left_hours, minutes / 60, minutes % 60)
+    }
+    return "$pct% \u00b7 $left"
+}
+
+/**
+ * The last book, at the top of the library, named where you left it: cover, title, the exact place and
+ * when you were last in it, and the progress drawn as a bar instead of a number. The whole card is the
+ * door back into the book at the saved page; the long press is the same About sheet every other cover
+ * has. One book, on purpose: the shelf below is the list of the rest, and a card per book is the pile
+ * of half-done things this one refuses to become.
+ */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ResumeCard(b: Book, store: Store, actions: LibActions, wpm: Int) {
+    val cardInteraction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(Dim.card.dp)
+    val surface = if (glass) Modifier.glassSurface(shape) else Modifier.solidSurface(shape)
+    Column(Modifier.padding(top = 18.dp)) {
+        Row(
+            surface.fillMaxWidth().pressFeedback(cardInteraction, pressedScale = 0.98f)
+                .combinedClickable(
+                    interactionSource = cardInteraction, indication = LocalIndication.current,
+                    onClick = { actions.open(b) }, onLongClick = { actions.longPress(b) },
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // 84dp wide, artwork hidden: at 64dp the generated cover's own title wrapped mid-word
+            // ("Peregr/ine"), and a card whose picture is broken text cannot be the front door. The
+            // colour still identifies the book; the words come from the column beside it.
+            KCover(
+                b, store.thumbFile(b.id).path, Modifier.width(84.dp).pressFeedback(cardInteraction, pressedScale = 0.96f),
+                showBadge = false, fallbackPath = store.coverFile(b.id).path, compact = true,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    b.title, style = KType.title.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                val where = resumeWhere(b)
+                if (where != null) Text(
+                    stringResource(R.string.s_resume_at, where),
+                    style = KType.small.copy(color = A.accent, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    listOfNotNull(resumeProgressLine(b, wpm), b.lastRead.takeIf { it > 0 }?.let { lastReadLabel(it) }).joinToString(" \u00b7 "),
+                    style = KType.small.copy(color = K.mut),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                // The progress drawn, not only printed: the bar is the place, and the line above is its name.
+                Box(Modifier.fillMaxWidth().height(13.dp).padding(top = 8.dp)) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(3.dp)).background(K.txt.copy(alpha = 0.16f)))
+                    Box(
+                        Modifier.fillMaxWidth(b.progress.coerceIn(0f, 1f)).fillMaxHeight()
+                            .clip(RoundedCornerShape(3.dp)).background(A.accent),
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** The last few books read, newest first, with the same progress hairline the grid cells carry. */
 @Composable

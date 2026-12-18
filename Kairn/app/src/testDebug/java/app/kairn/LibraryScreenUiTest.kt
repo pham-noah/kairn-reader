@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.getBoundsInRoot
 import kotlinx.coroutines.runBlocking
@@ -70,6 +71,30 @@ class LibraryScreenUiTest {
         draw(store)
         compose.onNodeWithText("The Left Hand of Darkness").assertExists()
         compose.onNodeWithText("Piranesi").assertExists()
+    }
+
+    @Test fun the_resume_card_opens_the_last_book_at_its_named_place() {
+        val store = newStore()
+        // The newest book is finished, so the one open loop is the older, unfinished one - and the card
+        // names its chapter from the saved locator instead of a bare percentage.
+        store.put(Book(id = "done", title = "Finished One", author = "A", uri = "file:///done.epub",
+            status = Status.FINISHED, progress = 1f, lastRead = 9_000))
+        store.put(Book(id = "open", title = "The Left Hand of Darkness", author = "Le Guin", uri = "file:///open.epub",
+            status = Status.READING, progress = 0.42f, lastRead = 5_000,
+            locator = """{"href":"ch12.xhtml","title":"Chapter 12"}"""))
+        runBlocking { store.load() }
+        var opened: Book? = null
+        draw(store) { opened = it }
+        // Named, not just counted: the exact chapter is on the card, and the finished book is not the loop.
+        compose.onNodeWithText("Resume at Chapter 12").assertExists()
+        compose.onAllNodesWithText("The Left Hand of Darkness").fetchSemanticsNodes().let {
+            assertTrue("the card and the grid both carry the open book", it.size >= 2)
+        }
+        // Three nodes carry the title now - card, shelf, grid - and only the first is the card. Tap it by
+        // its own named place, which exists nowhere else on the screen.
+        compose.onNodeWithText("Resume at Chapter 12").performClick()
+        compose.waitForIdle()
+        assertTrue("the resume card opened ${opened?.id}, not the last book", opened?.id == "open")
     }
 
     @Test fun a_book_card_opens_that_book() {

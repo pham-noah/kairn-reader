@@ -359,6 +359,19 @@ class Shots {
 
     // The accent is one setting that repaints every control, so it has to be seen on a screen full of controls and
     // not only on the row of dots that sets it: same library, Ocean instead of Mint.
+    // The one open loop, drawn: the last book named at its chapter, above the shelf of the rest.
+    @Test fun library_resume() = shoot("library-resume", 822, 1400) {
+        val st = Store.forTesting(Files.createTempDirectory("kairn-shots").toFile())
+        runBlocking { st.load() }
+        val now = System.currentTimeMillis()
+        st.put(Book("b1", "The Peregrine", "J. A. Baker", "file:///peregrine.epub", status = Status.READING,
+            progress = 0.42f, lastRead = now - 3_600_000L, words = 78_201,
+            locator = """{"href":"ch12.xhtml","title":"Chapter 12"}"""))
+        st.put(Book("b2", "Anna Karenina", "Leo Tolstoy", "file:///ak.epub", status = Status.FINISHED, progress = 1f, lastRead = now - 86_400_000L))
+        st.put(Book("b3", "Solenoid", "Mircea C\u0103rt\u0103rescu", "file:///sol.epub", progress = 0.1f, lastRead = now - 2 * 86_400_000L))
+        LibraryScreen(st, null, {}, {}, {}, {}, {})
+    }
+
     @Test fun library_ocean() = shoot("library-ocean", 822, 1400, accent = Accent.OCEAN) {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
     }
@@ -680,6 +693,20 @@ class Shots {
 
     @Test fun library_huge() = shoot("library-huge", 822, 2600, fontScale = 2f) {
         LibraryScreen(store(true), null, {}, {}, {}, {}, {})
+    }
+
+    // A finished book: its primary button is Read again, not a Continue that lands on the last page.
+    @Test fun book_detail_finished() = shoot("book-detail-finished", 822, 1500) {
+      Column(Modifier.padding(horizontal = Dim.screenPad.dp)) {
+        BookDetailContent(
+            book = Book(
+                "b1", "The Peregrine", "J. A. Baker", "file:///peregrine.epub",
+                status = Status.FINISHED, progress = 1f,
+            ),
+            store = store(false), size = 1_734_221L, expanded = true, wpm = 240,
+            onExpand = {}, onExport = {}, onToggleFinished = {}, onOpen = {}, onReadAgain = {}, onEdit = {}, onRemove = {},
+        )
+      }
     }
 
     @Test fun book_detail() = shoot("sheet-book", 822, 1500) {

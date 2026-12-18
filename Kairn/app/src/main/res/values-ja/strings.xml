@@ -131,6 +131,10 @@
     <string name="s_your_note">あなたのメモ</string>
     <string name="toast_note_saved">メモを保存しました</string>
     <string name="toast_note_updated">メモを更新しました</string>
+    <string name="toast_finished">読み終わりました</string>
+    <string name="toast_finished_next">読み終わりました。シリーズの次巻が用意されています</string>
+    <string name="s_read_again">もう一度読む</string>
+    <string name="s_next_in_series">シリーズの次巻</string>
     <string name="toast_bookmark_added">しおりを追加しました</string>
     <string name="toast_bookmark_removed">しおりを削除しました</string>
     <string name="toast_deleted">%1$sを削除しました</string>
@@ -516,4 +520,7 @@
     <string name="s_glass_flow">流動</string>
     <string name="s_still">静止</string>
     <string name="s_remove_from_library_body">本はライブラリから削除されます。ファイル自体は変更されません。</string>
+    <string name="s_resume_card">続きカード</string>
+    <string name="s_resume_card_hint">読みかけの本と、止めた場所を、ライブラリの上部に表示します。オフにすると棚だけになります。</string>
+    <string name="s_resume_at">%1$sから再開</string>
 </resources>

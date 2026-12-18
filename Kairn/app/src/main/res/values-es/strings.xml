@@ -128,6 +128,10 @@
     <string name="s_your_note">Tu nota</string>
     <string name="toast_note_saved">Nota guardada</string>
     <string name="toast_note_updated">Nota actualizada</string>
+    <string name="toast_finished">Terminado</string>
+    <string name="toast_finished_next">Terminado: el siguiente de la serie está listo</string>
+    <string name="s_read_again">Leer de nuevo</string>
+    <string name="s_next_in_series">Siguiente de la serie</string>
     <string name="toast_bookmark_added">Marcador añadido</string>
     <string name="toast_bookmark_removed">Marcador quitado</string>
     <string name="toast_deleted">Se eliminó %1$s</string>
@@ -485,4 +489,7 @@
     <string name="s_glass_flow">Fluidez</string>
     <string name="s_still">Fijo</string>
     <string name="s_remove_from_library_body">El libro sale de la biblioteca. El archivo no se toca.</string>
+    <string name="s_resume_card">Tarjeta de continuación</string>
+    <string name="s_resume_card_hint">El libro en el que estabas, indicando dónde lo dejaste, en la parte superior de tu biblioteca. Desactívalo para dejar solo la estantería.</string>
+    <string name="s_resume_at">Continuar en %1$s</string>
 </resources>

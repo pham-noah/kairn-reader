@@ -131,6 +131,10 @@
     <string name="s_your_note">Ghi chú của bạn</string>
     <string name="toast_note_saved">Đã lưu ghi chú</string>
     <string name="toast_note_updated">Đã cập nhật ghi chú</string>
+    <string name="toast_finished">Đã đọc xong</string>
+    <string name="toast_finished_next">Đã đọc xong — tập tiếp theo trong bộ truyện đã sẵn sàng</string>
+    <string name="s_read_again">Đọc lại</string>
+    <string name="s_next_in_series">Tập tiếp theo trong bộ truyện</string>
     <string name="toast_bookmark_added">Đã thêm dấu trang</string>
     <string name="toast_bookmark_removed">Đã xóa dấu trang</string>
     <string name="toast_deleted">Đã xóa %1$s</string>
@@ -514,4 +518,7 @@
     <string name="s_glass_flow">Độ chảy</string>
     <string name="s_still">Tĩnh</string>
     <string name="s_remove_from_library_body">Sách sẽ rời khỏi thư viện. Bản thân tệp vẫn được giữ nguyên.</string>
+    <string name="s_resume_card">Thẻ tiếp tục đọc</string>
+    <string name="s_resume_card_hint">Cuốn sách bạn đang đọc, kèm vị trí bạn đã dừng, ở đầu thư viện của bạn. Tắt để chỉ giữ kệ sách.</string>
+    <string name="s_resume_at">Tiếp tục từ %1$s</string>
 </resources>

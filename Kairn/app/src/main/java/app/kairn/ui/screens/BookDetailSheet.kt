@@ -80,11 +80,13 @@ fun BookDetailSheet(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
+    /** "Read again" on a finished book: open at page one instead of at the end. */
+    onReadAgain: () -> Unit = {},
     /** Null in a JVM test: the OPF is only re-read for a record imported before 1.0. */
     library: Library? = null,
 ) {
     KSheet(onClose, stringResource(R.string.s_about_this_book)) {
-        BookDetailBody(book, store, onClose, onOpen, onEdit, onRemove, library)
+        BookDetailBody(book, store, onClose, onOpen, onEdit, onRemove, onReadAgain, library)
     }
 }
 
@@ -103,6 +105,7 @@ fun BookDetailBody(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
+    onReadAgain: () -> Unit = {},
     /** Null in a JVM test: the OPF is only re-read for a record imported before 1.0. */
     library: Library? = null,
 ) {
@@ -139,12 +142,16 @@ fun BookDetailBody(
         wpm = settings.readingWpm,
         onExpand = { expanded = !expanded },
         onExport = { export.launch("${detail.title.take(40)}-notes.md") },
+        // Marking finished by hand is a finish: recorded here too, so the count means the same thing
+        // however the book got there. Un-marking leaves the record alone (see ReadingStats.recordFinished).
         onToggleFinished = {
+            val nowFinished = detail.status != Status.FINISHED
             store.update(detail.id) {
                 it.copy(status = if (it.status == Status.FINISHED) Status.READING else Status.FINISHED)
             }
+            if (nowFinished) store.saveStats { s -> s.recordFinished(detail.id) }
         },
-        onOpen = onOpen, onEdit = onEdit, onRemove = { confirmRemove = true },
+        onOpen = onOpen, onReadAgain = onReadAgain, onEdit = onEdit, onRemove = { confirmRemove = true },
     )
 
     if (confirmRemove) {
@@ -176,15 +183,23 @@ internal fun BookDetailContent(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
+    /** "Read again": a finished book's primary button reopens at page one. */
+    onReadAgain: () -> Unit = {},
 ) {
     // At 1x the primary button closes the sheet. At 2x the blurb and the facts push it a screen down, so the one
     // obvious thing to do in this sheet has to be scrolled for; past 1.5x it comes straight after the title.
     val big = LocalDensity.current.fontScale >= 1.5f
+    // A finished book's primary button is not "Continue": continuing reopens it at its own end.
+    // A finished book is read again from page one; an unfinished one continues where it stopped.
     val readButton: @Composable (Modifier) -> Unit = { m ->
-        KButton(
-            if (book.progress > 0f) stringResource(R.string.continue_reading) else stringResource(R.string.s_start_reading),
-            onOpen, modifier = m,
-        )
+        if (book.status == Status.FINISHED) {
+            KButton(stringResource(R.string.s_read_again), onReadAgain, modifier = m)
+        } else {
+            KButton(
+                if (book.progress > 0f) stringResource(R.string.continue_reading) else stringResource(R.string.s_start_reading),
+                onOpen, modifier = m,
+            )
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // No strip on the cover here: the bar and its percentage are 16dp below it, and two meters for one

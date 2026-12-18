@@ -19,6 +19,15 @@ data class ReadingStats(
 
     fun totalMinutes(): Int = days.values.sum()
 
+    /**
+     * Records [bookId] as finished. Idempotent: the same book reached at the end twice (a re-read, a
+     * page turn back to the last page) is one finished book, not two. Un-marking a book finished does
+     * not call this in reverse - the record is a count of books finished, and a book finished then
+     * un-marked was still finished.
+     */
+    fun recordFinished(bookId: String): ReadingStats =
+        if (bookId.isBlank() || bookId in finished) this else copy(finished = finished + bookId)
+
     /** Adds [minutes] to [day]. Non-positive input is ignored, so a stray call cannot erase a day. */
     fun add(day: String, minutes: Int): ReadingStats {
         if (minutes <= 0) return this

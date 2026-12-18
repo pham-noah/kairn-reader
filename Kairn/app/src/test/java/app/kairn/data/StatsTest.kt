@@ -59,6 +59,16 @@ class StatsTest {
     }
 
     @Test
+    fun `a finished book is recorded once, however many times it is finished`() {
+        val once = ReadingStats().recordFinished("b1")
+        val twice = once.recordFinished("b1")
+        assertEquals(setOf("b1"), twice.finished)
+        // A round trip keeps it, so the count in Stats does not depend on statuses being live.
+        val back = ReadingStats.from(org.json.JSONObject(once.toJson().toString()))
+        assertEquals(setOf("b1"), back.finished)
+    }
+
+    @Test
     fun `a record survives a JSON round trip`() {
         val s = ReadingStats(mapOf("2026-10-30" to 42), setOf("abc"))
         val back = ReadingStats.from(org.json.JSONObject(s.toJson().toString()))

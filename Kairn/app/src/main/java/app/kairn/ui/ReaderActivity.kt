@@ -7,7 +7,9 @@ package app.kairn.ui
 
 
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import android.os.Build
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.Manifest
 import android.content.res.Configuration
@@ -76,6 +78,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     companion object {
         const val EXTRA_ID = "book_id"
         const val EXTRA_LOCATOR = "locator"          // a search hit opens the book at that place
+        const val EXTRA_RESTART = "restart"          // "Read again": open at page one, ignore the saved place
         private const val PAGE_SIZE = 100
     }
 
@@ -83,6 +86,10 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     private lateinit var bookId: String
     /** A search hit's locator: where to open instead of the saved position. */
     private var startLocator: String? = null
+    /** Read again: the saved locator is ignored for this open (null locator = the first position). */
+    private var restart = false
+    /** The finish toast has been shown this open; a second arrival at the end says nothing. */
+    private var finishNoted = false
     private var pub: Publication? = null
     private var nav: EpubNavigatorFragment? = null
     private lateinit var container: FragmentContainerView
@@ -135,6 +142,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         bookId = intent.getStringExtra(EXTRA_ID) ?: return finish()
     startLocator = intent.getStringExtra(EXTRA_LOCATOR)
+        restart = intent.getBooleanExtra(EXTRA_RESTART, false)
         // Held as state: the manifest handles uiMode itself, so a day/night switch must land here.
         ui.night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
@@ -265,7 +273,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         val factory = prepared.factory
 
         supportFragmentManager.fragmentFactory = factory.createFragmentFactory(
-            initialLocator = (startLocator ?: book.locator)?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() },
+            initialLocator = (startLocator ?: book.locator.takeUnless { restart })?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() },
             initialPreferences = prefsApplier.epub(ui.prefs),
             listener = object : EpubNavigatorFragment.Listener {
                 override fun shouldFollowInternalLink(link: Link, context: HyperlinkNavigator.LinkContext?): Boolean {
@@ -357,7 +365,45 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     }
 
     /** Cheap on the caller's thread: the writer hands the record to the store, which queues the disk write. */
-    private fun savePosition(loc: Locator) = writer.savePosition(loc)
+    private fun savePosition(loc: Locator) {
+        if (writer.savePosition(loc)) {
+            writer.recordFinished()
+            if (!finishNoted) {
+                finishNoted = true
+                val next = nextInSeries()
+                if (next != null) {
+                    toast.show(getString(R.string.toast_finished_next), getString(R.string.s_next_in_series)) { openNext(next) }
+                } else {
+                    // No next volume in the library: the win still lands, and the way back is the library -
+                    // the shelf, where the Resume card is already pointing at the next unfinished book.
+                    toast.show(getString(R.string.toast_finished))
+                }
+            }
+        }
+    }
+
+    /** The next volume of this book's series, already in the library: same series, the smallest higher index. */
+    private fun nextInSeries(): Book? {
+        val me = writer.book() ?: return null
+        val series = me.series?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val mine = me.seriesIndex ?: return null
+        return app.store.books.value
+            .filter { it.id != me.id && it.series.equals(series, ignoreCase = true) && !it.missing && !it.broken }
+            .mapNotNull { b -> (b.seriesIndex ?: return@mapNotNull null).takeIf { it > mine }?.let { it to b } }
+            .minByOrNull { it.first }?.second
+    }
+
+    /** Open the next volume where this one left off: its saved place, or its first page if never opened. */
+    private fun openNext(next: Book) {
+        app.store.get(next.id)?.let { b ->
+            OpenPrefetch.warm(lifecycleScope, b.uri) { runCatching { app.readium.open(b.uri.toUri()) }.getOrNull() }
+        }
+        startActivity(
+            Intent(this, ReaderActivity::class.java)
+                .putExtra(EXTRA_ID, next.id)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 
     /** configChanges covers uiMode/orientation, so the Activity is not recreated: re-apply here. */
     override fun onConfigurationChanged(newConfig: Configuration) {

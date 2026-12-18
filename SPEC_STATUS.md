@@ -1130,3 +1130,45 @@ no tag, no signed APK, and `fdroid/app.kairn.yml`'s `commit:` is a placeholder u
 The asset's byte count, md5 and signer digest are pending the signed build and are deliberately absent here
 rather than guessed. No device pass has been run on 1.2.0: every number above is JVM or lint, and motion,
 haptics and the lens's feel are unobserved on a phone.
+
+
+## 1.3.0 \u2014 released 2026-12-18
+
+Version 34. The resume card, and finishing a book properly: the loop the library opens now closes at the
+end, and the reading record counts what it claims to count.
+
+- **The one open loop.** The most recent unfinished book gets a full-width card at the top of the library:
+  cover, title, the exact place (its chapter from the saved locator, else the percentage), the time left at
+  the reader's own pace, when it was last open, and the progress drawn as a bar. The whole card opens the
+  book at the saved page; the long press is the same About sheet every cover has. One book on purpose \u2014
+  the newest unfinished one, so a finished or missing newest book steps aside for the next loop. The Continue
+  reading shelf below is unchanged. `AppSettings.resumeCard` (default on; a settings file with no key reads
+  as on) with a switch in Settings \u2192 Library; off restores the library exactly as it was. Measured on the
+  shot harness: at 64dp the generated cover's own title wrapped mid-word, so the card's cover is 84dp and
+  compact (colour, no artwork text), and its progress bar's box was 5dp holding an 8dp top pad \u2014 it drew
+  nothing \u2014 now 13dp.
+- **Finishing says so.** Reaching \u226599% records the finish and toasts once per open: Finished, or Finished
+  with a Next in series action when the next volume (same series string, smallest higher index, present and
+  not missing/broken) is in the library \u2014 it opens at its own saved place. `ReaderWriter.savePosition`
+  returns the moment (end reached, not already FINISHED), so the toast and the record share one rule.
+- **Read again.** A finished book reopened at its end locator and stayed FINISHED however far back the
+  reader went; its About sheet said Continue reading at 100%. The finished book's primary button is now
+  Read again (`EXTRA_RESTART`: the saved locator is ignored for that open, not deleted), and the first save
+  away from the end flips FINISHED back to READING.
+- **The record counts finishes.** `ReadingStats.finished` was persisted and round-tripped but never written;
+  Stats computed its finished count live from statuses, so a hand-marked book inflated it and a re-read
+  toggled it. `recordFinished` is idempotent, called at the end-of-book moment and from Mark as finished;
+  the displayed count is `record \u222a live FINISHED`, so it never goes backwards for books finished before
+  the record existed, and un-marking does not un-count.
+
+**Verified:** `tools/gate.sh full` \u2014 BUILD SUCCESSFUL, **440 tests, 0 failures** (381 ran, 59 skipped,
+all Shots), lint 0 errors; translations 480 keys in parity across six locales. `:app:assembleRelease` signed
+with the same CN=Kairn key (SHA-256 `69086f40\u2026`, PENDING \u2014 filled from the artifact, not guessed);
+badging reads `app.kairn 34 / 1.3.0`. New coverage: `ModelsTest` (resumeCard round-trip + missing-key default),
+`LibraryScreenUiTest` (the card names the chapter and opens the right book), `StatsTest` (record-once),
+`BookDetailSheetUiTest` (Read again, no Continue); shots `library-resume` and `book-detail-finished` read
+pixel-by-pixel. **Not measured:** no device pass \u2014 the toast's position and the next-book handoff are
+geometry and JVM composition, not a hand on a phone; the restart open (page one) is proven by the intent
+path, not by watching the navigator land. The 1.0.0 cast gate (one chapter with `KairnPerf: tts gap`) and the
+AGP 9.1 migration still stand as they were: the migration is done on `agp-9.1` but based on the 1.0.5 tree;
+it gets its own rebased release with a device pass.

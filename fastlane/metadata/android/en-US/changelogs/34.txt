@@ -1,0 +1,4 @@
+The last book you were in sits at the top of the library, named where you left it.
+Finishing a book says so, and opens the next volume when you have it.
+A finished book now offers Read again instead of Continue at the last page.
+The finished-books count in your reading record now counts finishes, not statuses.

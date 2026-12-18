@@ -269,6 +269,13 @@ internal fun AppShell(deps: ShellDeps, openBook: (Book) -> Unit) {
                         ) { shown -> keep.SaveableStateProvider(shown.name) { when (shown) {
                             Tab.Library -> LibraryScreen(deps.store, shelf, { shelf = it }, openBook, { overlay = Overlay.Add }, launchPickFolder, launchPickBook,
                                 onBackup = { overlay = Overlay.Backup },
+                                onReadAgain = { b ->
+                                    ctx.startActivity(
+                                        android.content.Intent(ctx, ReaderActivity::class.java)
+                                            .putExtra(ReaderActivity.EXTRA_ID, b.id)
+                                            .putExtra(ReaderActivity.EXTRA_RESTART, true)
+                                    )
+                                },
                                 onOpenAt = { b, locator ->
                                     ctx.startActivity(
                                         android.content.Intent(ctx, ReaderActivity::class.java)

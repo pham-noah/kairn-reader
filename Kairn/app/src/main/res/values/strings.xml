@@ -8,6 +8,9 @@
     <string name="tab_settings">Settings</string>
     <string name="search_hint">Search title or author</string>
     <string name="continue_reading">Continue reading</string>
+    <string name="s_resume_card">Resume card</string>
+    <string name="s_resume_card_hint">The book you were in, named where you left it, at the top of your library. Turn it off to keep the shelf alone.</string>
+    <string name="s_resume_at">Resume at %1$s</string>
     <string name="empty_title">No books yet</string>
     <string name="add_folder">Watch a folder</string>
     <string name="missing_file">File missing</string>
@@ -136,6 +139,10 @@
     <string name="toast_note_saved">Note saved</string>
     <string name="toast_note_updated">Note updated</string>
     <string name="toast_bookmark_added">Bookmark added</string>
+    <string name="toast_finished">Finished</string>
+    <string name="toast_finished_next">Finished — next in the series is ready</string>
+    <string name="s_read_again">Read again</string>
+    <string name="s_next_in_series">Next in series</string>
     <string name="toast_bookmark_removed">Bookmark removed</string>
     <string name="toast_deleted">%1$s deleted</string>
     <string name="toast_undo">Undo</string>

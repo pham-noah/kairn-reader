@@ -91,6 +91,17 @@ class ModelsTest {
         assertTrue(after.defaults.justify)
     }
 
+    @Test fun `the resume card setting survives a round-trip and defaults on for old files`() {
+        // The card is new: a file written before it existed has no key, and its absence must read as the
+        // default (on), not as a choice nobody made. The off state must survive a save, or the switch in
+        // Settings would silently do nothing on the next launch.
+        val before = AppSettings(resumeCard = false)
+        val after = AppSettings.from(JSONObject(before.toJson().toString()))
+        assertTrue(!after.resumeCard)
+        val old = AppSettings.from(JSONObject("{}"))
+        assertTrue("a file with no resumeCard key gets the card", old.resumeCard)
+    }
+
     @Test fun `an older settings file without the new keys still loads`() {
         // Forward compatibility: a file written before autoDetect existed must not crash or lose data.
         val old = JSONObject("""{"theme":"SEPIA","keepScreenOn":false,"shelves":["X"]}""")
