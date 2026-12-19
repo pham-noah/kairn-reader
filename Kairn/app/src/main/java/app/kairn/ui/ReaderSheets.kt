@@ -67,7 +67,7 @@ internal fun RowScope.ReaderTool(icon: ImageVector, label: String, ui: ReaderUi,
         .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
         // A live toggle behind "More" keeps the mint it has in the bar, so a running mode is not lost in there.
         val ink = if (live) A.accent else ui.chromeText
-        Icon(icon, label, tint = ink, modifier = Modifier.size(22.dp)); Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        SwapIcon(icon, label, ink, size = 22.dp); Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 

@@ -110,6 +110,6 @@ fun KIconButton(
                 )
                 .pressLight(interaction, CircleShape, 0.9f),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp)) }
+        ) { SwapIcon(icon, description, tint, size = 22.dp) }
     }
 }

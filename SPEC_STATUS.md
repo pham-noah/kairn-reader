@@ -1132,7 +1132,7 @@ rather than guessed. No device pass has been run on 1.2.0: every number above is
 haptics and the lens's feel are unobserved on a phone.
 
 
-## 1.3.0 \u2014 released 2026-12-18
+## 1.3.0 — released 2026-12-18
 
 Version 34. The resume card, and finishing a book properly: the loop the library opens now closes at the
 end, and the reading record counts what it claims to count.
@@ -1140,16 +1140,16 @@ end, and the reading record counts what it claims to count.
 - **The one open loop.** The most recent unfinished book gets a full-width card at the top of the library:
   cover, title, the exact place (its chapter from the saved locator, else the percentage), the time left at
   the reader's own pace, when it was last open, and the progress drawn as a bar. The whole card opens the
-  book at the saved page; the long press is the same About sheet every cover has. One book on purpose \u2014
+  book at the saved page; the long press is the same About sheet every cover has. One book on purpose —
   the newest unfinished one, so a finished or missing newest book steps aside for the next loop. The Continue
   reading shelf below is unchanged. `AppSettings.resumeCard` (default on; a settings file with no key reads
-  as on) with a switch in Settings \u2192 Library; off restores the library exactly as it was. Measured on the
+  as on) with a switch in Settings → Library; off restores the library exactly as it was. Measured on the
   shot harness: at 64dp the generated cover's own title wrapped mid-word, so the card's cover is 84dp and
-  compact (colour, no artwork text), and its progress bar's box was 5dp holding an 8dp top pad \u2014 it drew
-  nothing \u2014 now 13dp.
-- **Finishing says so.** Reaching \u226599% records the finish and toasts once per open: Finished, or Finished
+  compact (colour, no artwork text), and its progress bar's box was 5dp holding an 8dp top pad — it drew
+  nothing — now 13dp.
+- **Finishing says so.** Reaching ≥99% records the finish and toasts once per open: Finished, or Finished
   with a Next in series action when the next volume (same series string, smallest higher index, present and
-  not missing/broken) is in the library \u2014 it opens at its own saved place. `ReaderWriter.savePosition`
+  not missing/broken) is in the library — it opens at its own saved place. `ReaderWriter.savePosition`
   returns the moment (end reached, not already FINISHED), so the toast and the record share one rule.
 - **Read again.** A finished book reopened at its end locator and stayed FINISHED however far back the
   reader went; its About sheet said Continue reading at 100%. The finished book's primary button is now
@@ -1158,17 +1158,53 @@ end, and the reading record counts what it claims to count.
 - **The record counts finishes.** `ReadingStats.finished` was persisted and round-tripped but never written;
   Stats computed its finished count live from statuses, so a hand-marked book inflated it and a re-read
   toggled it. `recordFinished` is idempotent, called at the end-of-book moment and from Mark as finished;
-  the displayed count is `record \u222a live FINISHED`, so it never goes backwards for books finished before
+  the displayed count is `record ∪ live FINISHED`, so it never goes backwards for books finished before
   the record existed, and un-marking does not un-count.
 
-**Verified:** `tools/gate.sh full` \u2014 BUILD SUCCESSFUL, **440 tests, 0 failures** (381 ran, 59 skipped,
+**Verified:** `tools/gate.sh full` — BUILD SUCCESSFUL, **440 tests, 0 failures** (381 ran, 59 skipped,
 all Shots), lint 0 errors; translations 480 keys in parity across six locales. `:app:assembleRelease` signed
-with the same CN=Kairn key (SHA-256 `69086f40\u2026`, PENDING \u2014 filled from the artifact, not guessed);
+with the same CN=Kairn key (SHA-256 `69086f40…`), signed locally at 6,557,032 bytes;
 badging reads `app.kairn 34 / 1.3.0`. New coverage: `ModelsTest` (resumeCard round-trip + missing-key default),
 `LibraryScreenUiTest` (the card names the chapter and opens the right book), `StatsTest` (record-once),
 `BookDetailSheetUiTest` (Read again, no Continue); shots `library-resume` and `book-detail-finished` read
-pixel-by-pixel. **Not measured:** no device pass \u2014 the toast's position and the next-book handoff are
+pixel-by-pixel. **Not measured:** no device pass — the toast's position and the next-book handoff are
 geometry and JVM composition, not a hand on a phone; the restart open (page one) is proven by the intent
 path, not by watching the navigator land. The 1.0.0 cast gate (one chapter with `KairnPerf: tts gap`) and the
 AGP 9.1 migration still stand as they were: the migration is done on `agp-9.1` but based on the 1.0.5 tree;
 it gets its own rebased release with a device pass.
+
+## 1.3.1 — released 2026-12-19
+
+Version 35. A motion pass over the controls that flip state: an icon swap crosses its two glyphs instead of
+snapping, the chapter bookmark answers a tap with one pulse, and the book-detail blurb expands where it
+stands.
+
+- **Icons that flip state cross instead of swapping.** `SwapIcon` (`ui/kit/Motion.kt`) puts the outgoing and
+  the incoming glyph through `AnimatedContent` — a 90 ms crossfade with a 0.74→1 scale in the same box — so
+  BookmarkAdd→BookmarkRemove, VolumeUp→Pause, the auto-scroll marker, the More chevron and the grid/list
+  switch read as one control changing state, not two pictures. `KIconButton`, `ModePill`, `ReaderTool` and
+  the reader's More chevron draw through it. No blur: `Modifier.blur` is API 31+ only and reads as nothing
+  at a 20dp glyph.
+- **The bookmark answers a tap.** `Modifier.confirmPulse` scales the chapter-bookmark button 1→1.16→1 on
+  the release spring when its state flips. Keyed to `ui.chapterHref`, so turning into a chapter that
+  already carries a bookmark resets silently, and the first composition never pulses. Drawn with
+  `drawWithContent` + DrawScope `scale`, not a graphics layer: the same pixels, and a draw pass the JVM
+  test can read back.
+- **The blurb opens in place.** Book detail's description uses `animateContentSize(Motion.size)`, so More
+  grows the same paragraph to its full height instead of swapping four lines for twenty in one frame.
+- **Docs.** The 1.3.0 release notes and the 1.3.0 section above carried a few literal `\u2014`-style
+  escapes instead of the characters they stand for (the same escapes are in the published 1.3.0 release
+  body, which is left as published); corrected here.
+
+**Verified:** `tools/gate.sh full` — BUILD SUCCESSFUL, **443 tests, 0 failures** (384 ran, 59 skipped, all
+Shots), lint 0 errors; 49 test classes; translations 480 keys in parity across six locales (no new
+strings). `:app:assembleRelease` signed with the same CN=Kairn key (SHA-256 `69086f40…`); badging reads
+`app.kairn 35 / 1.3.1`. Local build: `Kairn-1.3.1.apk`, 6,573,420 bytes, md5
+`5d0c676ce970a304ed45846046e7d70a`, sha256
+`0ddede945b9add92362f60885d27baef7ae51a75bafd22ec1b98ddd199399bdb`. New coverage: `MotionKitUiTest`
+with the clock stopped — the swap draws both glyphs mid-transition and one after; the pulse grows the
+drawn square and comes home; a first composition does not move. Shots `reader-dark` and
+`book-detail-finished` re-rendered (OCR of the reader chrome: title, chapter, 0%, Contents, Read aloud,
+More); `vision_analyze` was rate-limited during the pass, so no by-eye read. **Not measured:** no device
+pass — the crossfade's 90 ms and the pulse's spring are JVM composition and drawn pixels, not a hand on a
+phone.

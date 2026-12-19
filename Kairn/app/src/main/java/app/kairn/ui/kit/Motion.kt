@@ -1,5 +1,7 @@
 package app.kairn.ui.kit
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
@@ -8,14 +10,24 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -25,8 +37,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -72,6 +87,8 @@ object Motion {
     val fade: FiniteAnimationSpec<Float> = tween(durationMillis = 90, easing = LinearOutSlowInEasing)
     val exitInt: FiniteAnimationSpec<IntOffset> = tween(durationMillis = 90, easing = LinearOutSlowInEasing)
     val dp: FiniteAnimationSpec<Dp> = springIn(1f, 0.25f)
+    /** For animateContentSize: a paragraph or a row growing to its new height in place. */
+    val size: FiniteAnimationSpec<IntSize> = springIn(1f, 0.30f)
 }
 
 /**
@@ -144,5 +161,65 @@ fun Modifier.pressLight(interaction: MutableInteractionSource, shape: Shape, str
                 style = Stroke(stroke),
             )
         }
+    }
+}
+
+/**
+ * An icon that changes in place: the new glyph scales and fades in while the old fades out, both in the
+ * same box.
+ *
+ * A hard swap - BookmarkAdd to BookmarkRemove, VolumeUp to Pause - reads as one picture replaced by
+ * another between two frames. Crossed over 90 ms it reads as the one glyph changing state, which is what
+ * a toggle is saying; the box is the icon's own size either way, so nothing around it moves while they
+ * cross. This is the icon half of the reel's "crossfade icons with scale" rule: there is no blur, because
+ * Modifier.blur is API 31+ only and a 20dp glyph at a pixel of blur is not a difference anyone can see.
+ */
+@Composable
+fun SwapIcon(
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+) {
+    AnimatedContent(
+        targetState = icon,
+        transitionSpec = {
+            (fadeIn(Motion.fade) + scaleIn(Motion.fade, initialScale = 0.74f)) togetherWith
+                (fadeOut(Motion.fade) + scaleOut(Motion.fade, targetScale = 0.74f)) using
+                SizeTransform(clip = false)
+        },
+        label = "swapIcon",
+        modifier = modifier,
+    ) { glyph -> Icon(glyph, contentDescription, tint = tint, modifier = Modifier.size(size)) }
+}
+
+/**
+ * A single pulse the moment [trigger] changes: the "it happened" for a control whose whole answer is its
+ * own state flip (a chapter's bookmark being set).
+ *
+ * Grows 16% and comes home on the release spring a pressed button rebounds with - one pass, never a loop,
+ * and the first composition never pulses because nothing has happened yet. A change of [page] (another
+ * chapter, another book) only resets the memory: landing on a chapter that happens to already carry a
+ * bookmark is not the reader pressing this button, and the icon must not beat on every turn.
+ */
+@Composable
+fun Modifier.confirmPulse(trigger: Any?, page: Any? = null, scale: Float = 1.16f): Modifier {
+    val pulse = remember { Animatable(1f) }
+    var last by remember(page) { mutableStateOf(trigger) }
+    LaunchedEffect(trigger, page) {
+        if (last != trigger) {
+            last = trigger
+            pulse.snapTo(1f)
+            pulse.animateTo(scale, Motion.release)
+            pulse.animateTo(1f, Motion.settle)
+        } else {
+            pulse.snapTo(1f)      // a page change mid-pulse: come home rather than freeze part-way
+        }
+    }
+    // Drawn, not layered: a DrawScope scale of the content is the same pixels as a graphics-layer scale
+    // and it is a draw pass a test can read back - the layer API is a no-op under Robolectric's draw.
+    return this.drawWithContent {
+        scale(pulse.value, pulse.value) { this@drawWithContent.drawContent() }
     }
 }

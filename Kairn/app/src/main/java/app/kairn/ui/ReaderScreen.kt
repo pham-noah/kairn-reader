@@ -235,6 +235,9 @@ internal fun ReaderScreen(
                         if (bookmarkHere) Icons.Default.BookmarkRemove else Icons.Default.BookmarkAdd,
                         if (bookmarkHere) stringResource(R.string.s_remove_chapter_bookmark) else stringResource(R.string.s_bookmark_this_chapter),
                         { act.toggleBookmark(bookmarkHere) },
+                        // The flip is the confirmation: one pulse as the chapter gains or loses its bookmark.
+                        // page = the chapter, so turning into a chapter that was already bookmarked stays still.
+                        modifier = Modifier.confirmPulse(bookmarkHere, page = ui.chapterHref),
                         tint = colors.chromeText,
                     )
                 }
@@ -324,7 +327,7 @@ internal fun ReaderScreen(
                                 .pressFeedback(moreInteraction, pressedScale = 0.97f)
                                 .clickable(interactionSource = moreInteraction, indication = LocalIndication.current) { expanded = !expanded },
                                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = colors.chromeText, modifier = Modifier.size(20.dp))
+                                SwapIcon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, colors.chromeText, size = 20.dp)
                                 Text(if (expanded) stringResource(R.string.s_less) else stringResource(R.string.s_more), color = colors.chromeText, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
@@ -507,7 +510,7 @@ private fun ModePill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        if (icon != null) SwapIcon(icon, null, tint, size = 20.dp)
         Text(label, color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

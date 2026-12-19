@@ -1,0 +1,3 @@
+Icons that flip state now cross over instead of snapping: the bookmark, read aloud, the More chevron, the view switch.
+Bookmarking a chapter answers with a single pulse on the icon.
+A book's description opens in place instead of jumping to its full height.

@@ -3,6 +3,7 @@ package app.kairn.ui.screens
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import app.kairn.data.Status
 import app.kairn.data.Store
 import app.kairn.data.annotationsMarkdown
 import app.kairn.ui.kit.KButton
+import app.kairn.ui.kit.Motion
 import app.kairn.ui.kit.KButtonStyle
 import app.kairn.ui.kit.KCover
 import app.kairn.ui.kit.KConfirm
@@ -256,7 +258,9 @@ internal fun BookDetailContent(
         maxLines = if (expanded) Int.MAX_VALUE else 4,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (!expanded) clamped = it.hasVisualOverflow },
-        modifier = Modifier.padding(top = 14.dp),
+        // Expands in place: the same paragraph grows to its full height instead of four lines being
+        // swapped for twenty in one frame.
+        modifier = Modifier.padding(top = 14.dp).animateContentSize(Motion.size),
     )
     if (description != null && (expanded || clamped)) {
         Text(

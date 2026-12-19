@@ -10,7 +10,7 @@ last page. Plus a reading-record defect an audit found in passing.
   a bar. The whole card is the door back in at the saved page; the long press is the same About sheet every
   cover has. One book on purpose, and the newest unfinished one: a finished or missing newest book steps
   aside for the next loop, so there is always exactly one place to go back to. The Continue reading shelf
-  below is unchanged and carries the rest. A switch in Settings \u2192 Library turns it off; off restores the
+  below is unchanged and carries the rest. A switch in Settings → Library turns it off; off restores the
   library exactly as it was. Shown, not explained: the card says where you stopped before you have to
   remember.
 - **Finishing a book says so.** Reaching the end toasts Finished — and when the next volume of the series is
@@ -37,4 +37,4 @@ last page. Plus a reading-record defect an audit found in passing.
   (done on its own branch, based on the 1.0.5 tree) is deferred to its own rebased release with a device
   pass; vertical-text verification, a bundled dictionary card, and the F-Droid resubmission stay as they were.
 
-**440 unit tests, 0 failures** (381 run, 59 skipped \u2014 the screenshot benches), lint 0 errors.
+**440 unit tests, 0 failures** (381 run, 59 skipped — the screenshot benches), lint 0 errors.
