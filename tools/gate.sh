@@ -107,6 +107,14 @@ if [ $code -ne 0 ] && grep -qE "being used by another process|FileSystemExceptio
   run; code=$?
 fi
 
+# The comment ratchet (tools/comment-baseline.json, the 2026-12-19 comment audit): comment lines
+# per Kotlin file may only go down. Cheap, so it rides the modes that gate a commit; `fast`
+# compiles, and `test` / `shots` / `device` are iteration loops, not gates.
+case "$mode" in
+  quick|lint|full)
+    python3 "$HERE/comment_ratchet.py" | tee -a "$LOG" || code=1 ;;
+esac
+
 grep -E "^e: |FAILED|BUILD " "$LOG" | tail -20
 # `fast` compiles nothing but the app module, so the XML on disk is from whenever the suite last ran: printing a
 # count there would be a number about a different build.

@@ -23,9 +23,12 @@ import kotlinx.coroutines.launch
 import org.readium.r2.shared.publication.services.positions
 
 /** Import + folder watching (L-01, L-02, L-03, L-05, L-06). */
-class Library(private val ctx: Context, private val store: Store, private val readium: ReadiumHelper) {
-
-    private val positions = PositionsCache(ctx)
+class Library(
+    private val ctx: Context,
+    private val store: Store,
+    private val readium: ReadiumHelper,
+    private val positions: PositionsCache = PositionsCache(ctx),
+) {
 
     /**
      * Warming runs one book at a time on purpose. A folder sweep can hand over two hundred books at once, and two
@@ -126,15 +129,7 @@ class Library(private val ctx: Context, private val store: Store, private val re
         book
     }
 
-    /**
-     * Measures a book's positions straight after import, while nobody is waiting for a page.
-     *
-     * This is the last of the open cost. The reader no longer waits for the measurement, but the first open of a
-     * book that has never been measured still had to run it afterwards, behind the page - so the footer's
-     * percentage arrived late on exactly the books a reader is most likely to open next: the ones just added. The
-     * import already opens the zip to count words; this opens it once more, in the background, and the first open
-     * then takes the same cached path as every other. Failure is silent: the reader still measures on demand.
-     */
+    /** See `docs/adr/0020-positions-warm-at-import.md`. */
     private fun measurePositionsLater(book: Book) {
         warm.launch {
             if (positions.load(book) != null) return@launch

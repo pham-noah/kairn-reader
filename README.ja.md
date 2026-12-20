@@ -14,7 +14,7 @@
 <img alt="テレメトリなし、アカウントなし、Play Services なし" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk"><img alt="Kairn 1.3.1 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="Kairn 1.3.1 をダウンロード — 署名済み APK、6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn は、すでに手元にある本を読みます。アカウントも、サブスクリプションも、取り込む作業もありません。フォルダを
 指定するか、端末にすでにある EPUB を見つけさせてください。Android 8.0 以降。
@@ -114,7 +114,7 @@ EPUB を開くとき遅いのは、ページの始まりがどこかを割り出
 
 ## インストール
 
-**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk)** —
+**[署名済み APK をダウンロード](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** —
 6.3 MB、バージョン 1.3.1、Android 8.0 以降。
 
 タップ 3 回。端末でリンクを開き、ブラウザからのインストールを一度だけ許可し、インストールします。どのリリースも

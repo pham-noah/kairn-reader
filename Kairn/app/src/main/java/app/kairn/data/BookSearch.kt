@@ -30,6 +30,7 @@ object BookSearch {
         val q = query.trim()
         if (q.length < 3) return
         val searchable = books.filterNot { it.missing || it.broken }
+        val deferred = ArrayList<Book>()
         searchable.forEachIndexed { position, book ->
             // A book with a fresh text dump is grepped instead of parsed: the second search across the
             // library is disk-only, and each book is opened at most once in its life (plus once per change).
@@ -41,32 +42,40 @@ object BookSearch {
                 return@forEachIndexed
             }
             runCatching {
-                // The app's own helper: building one per book per query meant an OkHttp client and a parser
-                // graph per book, thrown away after a single open.
                 val pub = readium.open(book.uri.toUri()) ?: return@runCatching
                 try {
-                    val iter = pub.search(q) ?: return@runCatching
-                    try {
-                        var taken = 0
-                        while (taken < perBook) {
-                            val page = iter.next().getOrNull() ?: break
-                            if (page.locators.isEmpty()) break
-                            for (locator in page.locators) {
-                                emit(Hit(book, locator, snippet(locator)))
-                                if (++taken >= perBook) break
-                            }
+                    if (index != null) {
+                        val chapters = index.extract(book, pub)
+                        if (chapters.isNotEmpty()) {
+                            val arr = index.chaptersArray(chapters)
+                            index.putChapters(book.id, arr)
+                            for (c in index.searchIn(arr, q, perBook)) index.locator(c)?.let { emit(Hit(book, it, c.snippet)) }
                         }
-                    } finally {
-                        iter.close()
+                    } else {
+                        val iter = pub.search(q) ?: return@runCatching
+                        try {
+                            var taken = 0
+                            while (taken < perBook) {
+                                val page = iter.next().getOrNull() ?: break
+                                if (page.locators.isEmpty()) break
+                                for (locator in page.locators) {
+                                    emit(Hit(book, locator, snippet(locator)))
+                                    if (++taken >= perBook) break
+                                }
+                            }
+                        } finally {
+                            iter.close()
+                        }
                     }
                 } finally {
                     pub.close()
                 }
             }
-            // Cache it on the way out, so this book never has to be parsed for a search again.
-            runCatching { index?.build(book) }
+            // Deferred: building the dump here taxed every later book's hits by a full re-open.
+            if (index != null) deferred += book
             onProgress(position + 1, searchable.size)
         }
+        for (book in deferred) runCatching { if (index?.buildFromMemory(book) != true) index?.build(book) }
     }
 
     /** The matched words with a little of what surrounds them, on one line. */

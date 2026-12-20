@@ -73,26 +73,7 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/**
- * The lens: a sheet that bends what is behind it instead of blurring it.
- *
- * This is Android's own RuntimeShader (AGSL), not a blur library. Nothing is averaged, so no pixel loses its
- * identity: the shelf under the glass is displaced, strongest at the sheet's edge, and the sheet's tint sits on
- * the bent image. That is what makes it read as a sheet of glass rather than as a frosted panel.
- *
- * Three things about the platform, learned the hard way in the debug lab (`GlassLabActivity`):
- *
- * 1. A RuntimeShader's uniforms are read when the RenderEffect is CONSTRUCTED, not when it draws. Build the
- *    effect once and the lens freezes at the uniforms of that first build - all zeros, which is a lens with no
- *    size, which passes every pixel through untouched. No exception, no log, just glass that is not there. So
- *    the effect is rebuilt inside [androidx.compose.ui.graphics.GraphicsLayerScope] every frame below.
- * 2. `refract` is an SkSL builtin: a uniform cannot be called that, so the pull is `bend`.
- * 3. A RenderEffect can only sample the layer it is applied to. A ModalBottomSheet is a Dialog - its own window
- *    - so no shader in it can see the app behind it. That is why the sheet here is drawn in the app's window,
- *    as a sibling of the content on a full-screen Box, with the content's layer carrying the effect.
- *
- * Below API 33 there is no AGSL, so the whole thing reports unavailable and the caller keeps its dialog sheet.
- */
+/** See `docs/adr/0003-lens.md`. */
 @VisibleForTesting
 internal var lensOverride: Boolean? = null
 

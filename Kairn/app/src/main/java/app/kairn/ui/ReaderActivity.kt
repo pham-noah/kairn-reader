@@ -98,7 +98,8 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     private val ui = ReaderUiState()
     private val toast = ToastState()
 
-    private var prefsTouched = false     // did this session change this book's own settings
+    private var prefsTouched = false
+    @Volatile private var coverAccentCache: Int? = null     // did this session change this book's own settings
     private var rtl = false
     private var canScrollChapter = false
     private var loggedScroll = false
@@ -248,8 +249,15 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         )
         val prepared = session.prepare(book, highlightCallback) { publication, computed, ms, fromCache ->
             ui.positions = computed
-            positionsPerHref = computed.groupingBy { it.href.toString() }.eachCount()   // the whole-book time estimate needs this share
-            positionsByHref = computed.groupBy { it.href.toString() }                    // read-aloud follow, per 300 ms tick
+            val byHref = HashMap<String, MutableList<Locator>>()
+            val counts = HashMap<String, Int>()
+            for (loc in computed) {
+                val h = loc.href.toString()
+                byHref.getOrPut(h) { ArrayList() } += loc
+                counts[h] = (counts[h] ?: 0) + 1
+            }
+            positionsPerHref = counts   // the whole-book time estimate needs this share
+            positionsByHref = byHref    // read-aloud follow, per 300 ms tick
             measurePending()                                                            // a chapter measured before this arrived
             Log.i("KairnPerf", "positions n=${computed.size} ${if (fromCache) "cached" else "${ms}ms"}")
             // Import already counted the words. A record imported before that existed is counted once here.
@@ -435,18 +443,7 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
         nav?.currentLocator?.value?.let(::savePosition)
         commitSession()
     }
-    /**
-     * The foreground service belongs to reading that is out of sight, and this - not [onPause] - is the moment
-     * the page actually leaves the screen: home, the lock screen, another app.
-     *
-     * It cannot be onPause. onPause also runs when a dialog of our own opens over the reader - the notification
-     * permission ask on the first play is the one that always does - and the reader is still looking at the book
-     * then. Starting the service there would put an unearned "reading aloud" notification in the shade and start
-     * the service for a page that never left. The device test for this handoff caught exactly that.
-     *
-     * A chapter still speaking keeps the service: the lock screen is the only way back into it from here, and a
-     * notification that vanishes on pause cannot offer a Resume.
-     */
+    /** See `docs/adr/0013-service-starts-on-stop.md`. */
     override fun onStop() {
         super.onStop()
         if (ui.speech.on) SpeechService.start(this) else SpeechService.stop(this)
@@ -741,7 +738,10 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
     /** A mark is stored with its colour, so it takes the accent in force when it is made and keeps it afterwards. */
     private fun accentArgb(): Int {
         val s = app.store.settings.value
-        val cover = if (s.accent == Accent.MATCH) app.store.get(bookId)?.let { CoverAccent.of(this, app.store, it) } else null
+        if (s.accent != Accent.MATCH) return accentPalette(s.accent, null).color.toArgb()
+        coverAccentCache?.let { return accentPalette(s.accent, it).color.toArgb() }
+        val cover = app.store.get(bookId)?.let { CoverAccent.of(this, app.store, it) }
+        cover?.let { coverAccentCache = it }
         return accentPalette(s.accent, cover).color.toArgb()
     }
 

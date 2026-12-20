@@ -6,7 +6,9 @@ import android.util.Log
 import app.kairn.R
 import app.kairn.data.BookCast
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -71,27 +73,50 @@ internal class ReaderSpeech(
     @Volatile private var cachedText: String? = null
     /** Who speaks, per chapter, computed with the text and thrown away with it. */
     @Volatile private var cachedSpans: List<SpeechCast.Span> = emptyList()
+    @Volatile private var cachedSpeakers: List<String> = emptyList()
+    @Volatile private var speakersFor: List<SpeechCast.Span>? = null
+    @Volatile private var cachedPieces: List<ReaderLogic.TtsPiece>? = null
+    @Volatile private var loadingHref: String? = null
+    @Volatile private var loading: Deferred<Pair<String, String>?>? = null
 
     /** Extract [loc]'s chapter in the background so a tap on Read aloud is only a tap. */
-    fun preload(loc: Locator) = scope.launch {
-        val p = publication() ?: return@launch
+    fun preload(loc: Locator) {
+        if (loc.href.toString() == cachedHref) return
+        loadingFor(loc)
+    }
+
+    private fun loadingFor(loc: Locator): Deferred<Pair<String, String>?> {
         val href = loc.href.toString()
-        if (href == cachedHref) return@launch
-        val at = SystemClock.elapsedRealtime()
-        val text = withContext(Dispatchers.IO) { runCatching { p.content(loc)?.text() }.getOrNull() }
-        if (text.isNullOrBlank()) return@launch
-        // Attribution is O(text) with a handful of regex scans: paid once per chapter, never on the tap.
-        val spansAt = SystemClock.elapsedRealtime()
-        val spans = withContext(Dispatchers.IO) { SpeechCast.attribute(text) }
-        cachedSpans = spans
-        cachedText = text
-        cachedHref = href
-        onSpeakers(SpeechCast.speakers(spans))
-        Log.i(
-            "KairnPerf",
-            "tts preload ${text.length} chars ${SystemClock.elapsedRealtime() - at}ms " +
-                "cast=${SpeechCast.speakers(spans).size} in ${SystemClock.elapsedRealtime() - spansAt}ms",
-        )
+        synchronized(this) {
+            loading?.let { if (loadingHref == href) return it }
+            val d = scope.async {
+                val p = publication() ?: return@async null
+                val at = SystemClock.elapsedRealtime()
+                val text = withContext(Dispatchers.IO) { runCatching { p.content(loc)?.text() }.getOrNull() }
+                if (text.isNullOrBlank()) return@async null
+                cachedText = text
+                cachedHref = href
+                if (ui.speech.on) {
+                    cachedSpans = withContext(Dispatchers.IO) { SpeechCast.attribute(text) }
+                    cachedPieces = withContext(Dispatchers.IO) {
+                        runCatching { ReaderLogic.ttsPieces(text) }.getOrNull()
+                    }
+                    val spk = SpeechCast.speakers(cachedSpans)
+                    cachedSpeakers = spk; speakersFor = cachedSpans
+                    onSpeakers(spk)
+                } else {
+                    cachedSpans = emptyList()
+                    cachedSpeakers = emptyList(); speakersFor = null
+                    cachedPieces = null
+                }
+                Log.i("KairnPerf", "tts preload ${text.length} chars ${SystemClock.elapsedRealtime() - at}ms speechOn=${ui.speech.on}")
+                href to text
+            }
+            loadingHref = href
+            loading = d
+            d.invokeOnCompletion { synchronized(this) { if (loading === d) { loading = null; loadingHref = null } } }
+            return d
+        }
     }
 
     fun toggle() {
@@ -175,8 +200,9 @@ internal class ReaderSpeech(
             if (b <= a) null else s.copy(start = a, end = b)
         }
 
-    /** The chapter's cast, for the sheet. Empty until a chapter has been read or preloaded. */
-    fun speakers(): List<String> = SpeechCast.speakers(cachedSpans)
+    /** The chapter's cast, for the sheet. Empty until a chapter has been spoken (or preloaded while speaking). */
+    fun speakers(): List<String> =
+        if (speakersFor === cachedSpans) cachedSpeakers else SpeechCast.speakers(cachedSpans)
 
     /** Warm the engine while the book is opening: a cold bind is seconds long. */
     fun warm() = engine.warm()
@@ -198,18 +224,24 @@ internal class ReaderSpeech(
         val at = SystemClock.elapsedRealtime()
         val href = loc.href.toString()
         val cached = if (href == cachedHref) cachedText else null
-        val text = cached ?: withContext(Dispatchers.IO) { runCatching { p.content(loc)?.text() }.getOrNull() }
+        val joined = if (cached == null) loadingFor(loc).await() else null
+        val text = cached ?: joined?.second ?: withContext(Dispatchers.IO) { runCatching { p.content(loc)?.text() }.getOrNull() }
         if (text.isNullOrBlank()) {
             ui.speech.on = false; ui.speech.starting = false
             toast(R.string.s_tts_chapter_failed)
             return@launch
         }
         val from = ReaderLogic.ttsStartOffset(text, loc.locations.progression?.toFloat() ?: 0f)
-        val spans = if (text == cachedText) cachedSpans else withContext(Dispatchers.IO) { SpeechCast.attribute(text) }
+        val spans = if (text == cachedText && cachedSpans.isNotEmpty()) cachedSpans
+            else withContext(Dispatchers.IO) { SpeechCast.attribute(text) }
         cachedSpans = spans
         cachedText = text
         cachedHref = href
-        onSpeakers(SpeechCast.speakers(spans))
+        if (cachedPieces == null || cachedHref != href)
+            cachedPieces = withContext(Dispatchers.IO) { runCatching { ReaderLogic.ttsPieces(text) }.getOrNull() }
+        val spk2 = SpeechCast.speakers(spans)
+        cachedSpeakers = spk2; speakersFor = spans
+        onSpeakers(spk2)
         spokenText = text
         spokenHref = href
         lastSentence = -1
@@ -220,7 +252,8 @@ internal class ReaderSpeech(
         // Cast off means one piece for the chapter, exactly as before the feature existed: no extra
         // utterance boundaries where nobody is changing voice.
         val plan = planFor(spans).let { p -> if (p.on) p.copy(spans = shifted(spans, from)) else CastPlan.NONE }
-        engine.speak(text.substring(from), ui.prefs.speechRate, from, plan)
+        val pre = if (!plan.on && from == 0) cachedPieces else null
+        engine.speak(text.substring(from), ui.prefs.speechRate, from, plan, pre)
     }
 
     /** The voice's place in the chapter, at most every 300 ms. Paint the sentence, and turn the page. */

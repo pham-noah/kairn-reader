@@ -7,23 +7,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/**
- * positions() walks the whole publication to measure it, which costs seconds on a real book and returns the
- * same answer every time the same file is opened. One gzipped JSON list per book
- * (`filesDir/positions/<id>.json.gz`), so only the first open of a book pays.
- *
- * Validity is the book id (a content hash) plus the file's size and mtime, the same stamp SearchIndex uses.
- * The reader's own settings are deliberately not part of the key: Readium's positions come from the
- * publication's content, not from how it is laid out here. Measured with text at 100% and then at 242%, the
- * same book returned 212 positions both times. [FORMAT] is bumped only when Readium's own way of counting
- * positions changes.
- */
+/** See `docs/adr/0005-positions-cache.md`. */
 class PositionsCache(private val ctx: Context) {
 
     private val dir = File(ctx.filesDir, "positions")
+
+    private val mem = ConcurrentHashMap<String, Pair<Pair<Long, Long>, List<Locator>>>()
 
     private fun fileFor(id: String) = File(dir, "$id.json.gz")
 
@@ -43,6 +36,7 @@ class PositionsCache(private val ctx: Context) {
         val f = fileFor(book.id)
         if (!f.exists() || f.length() == 0L) return null
         val (size, mtime) = stamp(book) ?: return null
+        mem[book.id]?.let { if (it.first == (size to mtime)) return it.second }
         val json = JSONObject(String(GZIPInputStream(f.inputStream().buffered()).use { it.readBytes() }))
         if (json.optInt("v") != FORMAT) return null
         if (json.optLong("size") != size || json.optLong("mtime") != mtime) return null
@@ -53,6 +47,7 @@ class PositionsCache(private val ctx: Context) {
             out += loc
         }
         if (out.isEmpty()) return null
+        mem[book.id] = (size to mtime) to out
         out
     }.getOrNull()
 
@@ -70,14 +65,16 @@ class PositionsCache(private val ctx: Context) {
             val tmp = File(dir, "${book.id}.${System.nanoTime()}.tmp")
             GZIPOutputStream(tmp.outputStream().buffered()).use { it.write(json.toString().toByteArray()) }
             if (!tmp.renameTo(fileFor(book.id))) tmp.delete()
+            mem[book.id] = (size to mtime) to positions
         }
     }
 
     /** A book left the library: its list must not outlive it. */
-    fun forget(id: String) { runCatching { fileFor(id).delete() } }
+    fun forget(id: String) { mem.remove(id); runCatching { fileFor(id).delete() } }
 
     /** Drops lists for books no longer in the library, and any temp file a cancelled save left behind. */
     fun prune(known: Set<String>) {
+        mem.keys.filter { it !in known }.forEach(mem::remove)
         dir.listFiles().orEmpty().forEach { f ->
             if (f.name.endsWith(".tmp")) { runCatching { f.delete() }; return@forEach }
             val id = f.name.removeSuffix(".json.gz")
@@ -86,6 +83,7 @@ class PositionsCache(private val ctx: Context) {
     }
 
     fun clear() {
+        mem.clear()
         dir.listFiles()?.forEach { runCatching { it.delete() } }
         dir.delete()
     }

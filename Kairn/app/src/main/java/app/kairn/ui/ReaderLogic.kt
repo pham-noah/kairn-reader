@@ -173,7 +173,7 @@ object ReaderLogic {
         return out
     }
 
-    /** One speaker's [from]..[to] of [text], packed into utterances no longer than [TTS_CHUNK]. */
+    /** One speaker's [from]..[to] of [text] to utterances <= [TTS_CHUNK]; trims by index (the old copies measured 8.7s). */
     private fun chunk(text: String, from: Int, to: Int, speaker: String): List<TtsPiece> {
         val out = ArrayList<TtsPiece>()
         var cur: StringBuilder? = null
@@ -181,6 +181,17 @@ object ReaderLogic {
         fun flush() {
             cur?.let { if (it.isNotEmpty()) out += TtsPiece(curStart, it.toString(), speaker) }
             cur = null
+        }
+        fun appendSlice(s: Int, e: Int) {
+            val c = cur ?: StringBuilder().also { cur = it; curStart = s }
+            if (c.length + (e - s) + 1 > TTS_CHUNK) {
+                flush()
+                val n = StringBuilder().also { cur = it; curStart = s }
+                n.append(text, s, e)
+                return
+            }
+            if (c.isNotEmpty()) c.append(' ')
+            c.append(text, s, e)
         }
         var start = from
         while (start < to) {
@@ -190,31 +201,23 @@ object ReaderLogic {
                 m.range.last + 1 > to -> to
                 else -> m.range.last + 1
             }
-            val raw = text.substring(start, end)
-            val body = raw.trim()
+            var a = start
+            var b = end
+            while (a < b && text[a].isWhitespace()) a++
+            while (b > a && text[b - 1].isWhitespace()) b--
             start = end
-            if (body.isEmpty()) continue
-            val lead = start - raw.length + (raw.length - raw.trimStart().length)
-            var piece = body
-            var at = lead
-            while (piece.length > TTS_CHUNK) {
-                flush()
-                out += TtsPiece(at, piece.take(TTS_CHUNK), speaker)
-                piece = piece.drop(TTS_CHUNK); at += TTS_CHUNK
+            if (a >= b) continue
+            var s = a
+            while (s < b) {
+                val e = minOf(s + TTS_CHUNK, b)
+                appendSlice(s, e)
+                s = e
             }
-            var c = cur
-            if (c == null) { c = StringBuilder(); cur = c; curStart = at }
-            else if (c.length + piece.length + 1 > TTS_CHUNK) {
-                flush(); c = StringBuilder(); cur = c; curStart = at
-            }
-            if (c.isNotEmpty()) c.append(' ')
-            c.append(piece)
         }
         flush()
         return out
     }
 
-    /** The sentence around [at], as a start/end pair inside [text]. */
     fun sentenceAt(text: String, at: Int): Pair<Int, Int> {
         if (text.isEmpty()) return 0 to 0
         val pos = at.coerceIn(0, text.length - 1)
@@ -251,20 +254,9 @@ object ReaderLogic {
     const val TAP_EDGE = 0.30f
     const val TAP_END = 0.70f
 
-    /** What a tap on the page means. */
     enum class TapAction { BACK, FORWARD, CHROME }
 
-    /**
-     * Which page a tap falls on, from where it landed.
-     *
-     * The rule was written out twice in the reader's tap listener - once for scroll mode and once for paging -
-     * and neither copy had a test, so the split, the boundaries and the RTL mirror were only ever checked by
-     * hand on a phone. It is arithmetic, so it lives here and runs on the JVM.
-     *
-     * Scroll mode has no pages: the middle is the only zone that exists while the chapter actually scrolls.
-     * A chapter too short to scroll keeps its edges live, because a tap that can only raise the bars is a dead
-     * page. A boundary belongs to the middle - a tap exactly at 30% is not the edge.
-     */
+    /** See `docs/adr/0019-tap-zones.md`. */
     fun tapAction(x: Float, width: Float, rtl: Boolean, scrolling: Boolean, canScroll: Boolean): TapAction {
         if (width <= 0f) return TapAction.CHROME      // no layout yet: nowhere is an edge
         if (scrolling && canScroll) return TapAction.CHROME
@@ -275,7 +267,6 @@ object ReaderLogic {
         }
     }
 
-    /** Which page a volume key turns, or none. */
     enum class VolumeTurn { BACK, FORWARD, NONE }
 
     /**
@@ -292,16 +283,7 @@ object ReaderLogic {
         else -> VolumeTurn.NONE
     }
 
-    /**
-     * What the seek bar shows while a thumb is on it, and just after it lets go.
-     *
-     * Releasing used to drop the dragged value immediately and fall back to `bookProgress`, which is only written
-     * when the *new* locator arrives - so every seek snapped the knob back to where it started and then jumped
-     * forward a moment later, once per drag. The release value is held until progress moves off the value it had
-     * when the thumb went down, or until the caller's timeout, whichever comes first. A release at the value the
-     * book already has is not held at all: the reader will not write a new locator for a seek to where it already
-     * is, so there is nothing to wait for.
-     */
+    /** See `docs/adr/0017-seek-bar-hold.md`. */
     fun seekValue(dragging: Float?, released: Float?, progress: Float): Float = dragging ?: released ?: progress
 
     /** True while a released seek is still waiting for the reader to land: no new locator has been written yet. */

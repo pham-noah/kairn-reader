@@ -43,7 +43,6 @@ object Dim {
     const val radiusRow = 12
 }
 
-/** The accent pair: the colour itself and the ink that is legible on top of it. */
 data class AccentPalette(val color: Color, val ink: Color)
 
 /**

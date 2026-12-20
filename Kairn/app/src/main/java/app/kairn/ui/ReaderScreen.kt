@@ -58,7 +58,6 @@ import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 
-/** The reader's sheets. */
 internal enum class ReaderSheet { NONE, DISPLAY, CONTENTS, SEARCH, NOTES, TTS }
 
 /**
@@ -194,13 +193,7 @@ internal fun ReaderScreen(
     /** Settings > Reading: bars that fold themselves away once the reading has gone undisturbed a while. */
     autoHide: Boolean = true,
 ) {
-    // A bar that never leaves sits on the last two lines for the whole chapter. Four seconds after the last
-    // touch it folds away; a tap, a flick or a page turn bumps ui.touches and the count starts over. A sheet
-    // being up means someone is using the chrome, so nothing folds under their finger.
-    // A thumb on the seek bar is use. It used to count as none, so a slow seek - or one begun just before the
-    // clock ran out - had the bar slide out from under the finger: the gesture was cancelled and the seek thrown
-    // away mid-drag. While a seek is in flight the fold is off entirely, and any hide clears the flag so a seek
-    // interrupted by one cannot leave the bar pinned open for good.
+    // See `docs/adr/0016-bar-auto-hide.md`.
     var seeking by remember { mutableStateOf(false) }
     LaunchedEffect(ui.bars) { if (!ui.bars) seeking = false }
     LaunchedEffect(ui.bars, ui.sheet, ui.touches, autoHide, seeking) {

@@ -26,6 +26,56 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
 
     private val dir = File(ctx.filesDir, "search")
 
+    private class Parsed(val stamp: Pair<Long, Long>, val chapters: JSONArray, val bytes: Int)
+
+    private val parsedCache: MutableMap<String, Parsed> = object : LinkedHashMap<String, Parsed>(16, 0.75f, true) {}
+    private val parsedBytes = java.util.concurrent.atomic.AtomicInteger(0)
+    private val parsedLock = Any()
+
+    private fun rememberParsed(id: String, parsed: Parsed?) = synchronized(parsedLock) {
+        if (parsed == null) {
+            parsedCache.remove(id)?.let { parsedBytes.addAndGet(-it.bytes) }
+            return
+        }
+        parsedCache.put(id, parsed)?.let { parsedBytes.addAndGet(-it.bytes) }
+        parsedBytes.addAndGet(parsed.bytes)
+        while (parsedCache.size > 8 || parsedBytes.get() > 32 * 1024 * 1024) {
+            val eldest = parsedCache.keys.firstOrNull() ?: break
+            if (eldest == id) break
+            val gone = parsedCache.remove(eldest) ?: break
+            parsedBytes.addAndGet(-gone.bytes)
+        }
+    }
+
+    private fun cachedParsed(id: String): Parsed? = synchronized(parsedLock) { parsedCache[id] }
+
+    private val memChapters = java.util.concurrent.ConcurrentHashMap<String, JSONArray>()
+    private fun memChapters(id: String): JSONArray? = memChapters[id]
+
+    fun putChapters(id: String, chapters: JSONArray) {
+        memChapters[id] = chapters
+    }
+
+    fun chaptersArray(chapters: List<Chapter>): JSONArray =
+        JSONArray(chapters.map { JSONObject().put("href", it.href).put("title", it.title).put("text", it.text) })
+
+    suspend fun extract(book: Book, pub: org.readium.r2.shared.publication.Publication): List<Chapter> {
+        val out = ArrayList<Chapter>()
+        var budget = MAX_CHARS
+        for (item in pub.readingOrder.take(MAX_CHAPTERS)) {
+            if (budget <= 0) break
+            val hrefUrl = Url(item.href.toString()) ?: continue
+            val loc = Locator(hrefUrl, item.mediaType ?: MediaType.XHTML, null, Locations(), Text())
+            val text = runCatching { pub.content(loc)?.text() }.getOrNull() ?: continue
+            if (text.isBlank()) continue
+            val trimmed = text.take(budget)
+            budget -= trimmed.length
+            val title = runCatching { pub.tableOfContents.find { it.href.toString() == item.href.toString() }?.title }.getOrNull()
+            out += Chapter(item.href.toString(), title ?: item.href.toString().substringAfterLast('/'), trimmed)
+        }
+        return out
+    }
+
     data class Chapter(val href: String, val title: String, val text: String)
 
     /** A hit from the cache: enough to show it and to open the book there. */
@@ -55,10 +105,40 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
         val f = fileFor(book.id)
         if (!f.exists() || f.length() == 0L) return null
         val (size, mtime) = stamp(book) ?: return null
-        val root = runCatching { JSONObject(String(readDump(f))) }.getOrNull() ?: return null
+        cachedParsed(book.id)?.let { if (it.stamp == (size to mtime)) return it.chapters }
+        if (memChapters(book.id) != null) return memChapters(book.id)
+        val inflated = runCatching { readDump(f) }.getOrNull() ?: return null
+        val root = runCatching { JSONObject(String(inflated)) }.getOrNull() ?: return null
         val meta = root.optJSONObject("meta") ?: return null
         if (meta.optLong("size") != size || meta.optLong("mtime") != mtime) return null
-        return root.optJSONArray("chapters")
+        val chapters = root.optJSONArray("chapters") ?: return null
+        rememberParsed(book.id, Parsed(size to mtime, chapters, inflated.size))
+        return chapters
+    }
+
+
+    suspend fun buildFromMemory(book: Book): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            val (size, mtime) = stamp(book) ?: return@runCatching false
+            val arr = memChapters(book.id) ?: return@runCatching false
+            if (arr.length() == 0) return@runCatching false
+            val root = JSONObject()
+                .put("meta", JSONObject().put("size", size).put("mtime", mtime).put("v", 1))
+                .put("chapters", arr)
+            val target = fileFor(book.id)
+            val tmp = File(dir, target.name + ".tmp")
+            val bytes = root.toString().toByteArray()
+            GZIPOutputStream(tmp.outputStream().buffered()).use { it.write(bytes) }
+            val moved = runCatching {
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            }.isSuccess || tmp.renameTo(target)
+            if (!moved) { tmp.delete(); return@runCatching false }
+            rememberParsed(book.id, Parsed(size to mtime, arr, bytes.size))
+            true
+        }.getOrDefault(false)
     }
 
     /** Reads a book once and writes its dump. Returns false when the book could not be read at all. */
@@ -68,35 +148,25 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
             val (size, mtime) = stamp(book) ?: return@runCatching false
             val pub = readium.open(book.uri.toUri()) ?: return@runCatching false
             try {
-                val chapters = ArrayList<Chapter>()
-                var budget = MAX_CHARS
-                for (item in pub.readingOrder.take(MAX_CHAPTERS)) {
-                    if (budget <= 0) break
-                    // Link.href is an Href wrapper; the Url(String) factory bridges it.
-                    val hrefUrl = Url(item.href.toString()) ?: continue
-                    val loc = Locator(hrefUrl, item.mediaType ?: MediaType.XHTML, null, Locations(), Text())
-                    val text = runCatching { pub.content(loc)?.text() }.getOrNull() ?: continue
-                    if (text.isBlank()) continue
-                    val trimmed = text.take(budget)
-                    budget -= trimmed.length
-                    val title = runCatching { pub.tableOfContents.find { it.href.toString() == item.href.toString() }?.title }.getOrNull()
-                    chapters += Chapter(item.href.toString(), title ?: item.href.toString().substringAfterLast('/'), trimmed)
-                }
+                val chapters = extract(book, pub)
                 if (chapters.isEmpty()) return@runCatching false
                 val root = JSONObject()
                     .put("meta", JSONObject().put("size", size).put("mtime", mtime).put("v", 1))
-                    .put("chapters", JSONArray(chapters.map { JSONObject().put("href", it.href).put("title", it.title).put("text", it.text) }))
+                    .put("chapters", chaptersArray(chapters))
                 // Written beside itself and renamed, the way PositionsCache does it: a kill in the middle of a
                 // book's dump used to leave a gzip that only failed when that book was next searched.
                 val target = fileFor(book.id)
                 val tmp = File(dir, target.name + ".tmp")
-                GZIPOutputStream(tmp.outputStream().buffered()).use { it.write(root.toString().toByteArray()) }
+                val bytes = root.toString().toByteArray()
+                GZIPOutputStream(tmp.outputStream().buffered()).use { it.write(bytes) }
                 val moved = runCatching {
                     java.nio.file.Files.move(tmp.toPath(), target.toPath(),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                         java.nio.file.StandardCopyOption.ATOMIC_MOVE)
                 }.isSuccess || tmp.renameTo(target)
                 if (!moved) { tmp.delete(); return@runCatching false }
+                rememberParsed(book.id, Parsed(size to mtime,
+                    root.optJSONArray("chapters") ?: org.json.JSONArray(), bytes.size))
                 true
             } finally {
                 pub.close()
@@ -123,10 +193,16 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
     fun stats(): Pair<Int, Long> = dir.listFiles().orEmpty().let { files -> files.size to files.sumOf { it.length() } }
 
     /** A book left the library: its dump must not outlive it. */
-    fun forget(id: String) { runCatching { fileFor(id).delete() } }
+    fun forget(id: String) {
+        memChapters.remove(id)
+        rememberParsed(id, null)
+        runCatching { fileFor(id).delete() }
+    }
 
     /** Drops dumps for books that are no longer in the library (a delete that raced, or a crash). */
     fun prune(known: Set<String>) {
+        memChapters.keys.filter { it !in known }.forEach { memChapters.remove(it) }
+        synchronized(parsedLock) { parsedCache.keys.filter { it !in known }.forEach { rememberParsed(it, null) } }
         dir.listFiles().orEmpty().forEach { f ->
             val id = f.name.removeSuffix(".json.gz")
             if (id !in known) runCatching { f.delete() }
@@ -134,6 +210,11 @@ class SearchIndex(private val ctx: Context, private val store: Store, private va
     }
 
     fun clear() {
+        memChapters.clear()
+        synchronized(parsedLock) {
+            parsedCache.clear()
+            parsedBytes.set(0)
+        }
         dir.listFiles()?.forEach { runCatching { it.delete() } }
         dir.delete()
     }

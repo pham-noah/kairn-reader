@@ -14,7 +14,7 @@
 <img alt="无遥测、无账号、不依赖 Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk"><img alt="下载 Kairn 1.3.1 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="下载 Kairn 1.3.1 —— 已签名 APK，6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也没有任何要导入的东西：指给它一个文件夹，或者让它自己找你
 手机里已有的 EPUB。Android 8.0 及以上。
@@ -106,7 +106,7 @@ Kairn 读的是你已经拥有的书。不需要账号，不需要订阅，也�
 
 ## 安装
 
-**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk)** ——
+**[下载已签名的 APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** ——
 6.3 MB，版本 1.3.1，Android 8.0 及以上。
 
 三步：在手机上打开链接，允许一次来自浏览器的安装，然后安装。每个版本都用同一把专用密钥签名，所以它能装在上一

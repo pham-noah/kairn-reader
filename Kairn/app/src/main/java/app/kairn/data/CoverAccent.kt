@@ -8,18 +8,7 @@ import app.kairn.ui.theme.coverPalettes
 import kotlin.math.abs
 import kotlin.math.max
 
-/**
- * The accent a book's own cover suggests.
- *
- * "Match the cover" is only worth having if it stays legible: a cover is a picture, and the honest colour of a
- * picture is usually too dark, too grey or too pale to sit under a switch and carry text. So the cover supplies the
- * *hue* and nothing else - [normalise] pins saturation and lightness into the band the five hand-picked accents
- * occupy, and [inkFor] derives the ink from the result exactly as the fixed palette does by hand.
- *
- * Sampling reads the thumbnail that the shelf already decoded and cached, so this costs one small decode per book
- * per process. Books with no artwork borrow the colour their generated cover is drawn in, which is a real colour of
- * the book as the reader sees it, so those keep working without a special case at the call site.
- */
+/** See `docs/adr/0007-cover-accent.md`. */
 object CoverAccent {
 
     private val cache = LruCache<String, Int>(64)

@@ -13,17 +13,7 @@ import org.readium.r2.shared.publication.Locator
  */
 internal class ReaderWriter(private val store: Store, private val bookId: String) {
 
-    /**
-     * R-09. Reaching the end is what finishes a book. Saving a position away from the end of a finished
-     * book is a re-read, so it flips FINISHED back to READING: the book is open again, in progress, and
-     * the shelf is allowed to offer it. (It used to be left FINISHED, which meant a finished book
-     * reopened at its own end and stayed finished however far back the reader went.)
-     *
-     * Returns true exactly when this save is the moment the book became finished - the end was reached
-     * and the record was not already FINISHED - so the caller can say so once, and remember the finish
-     * in the reading record. A re-read that reaches the end again returns true again; the record keeps
-     * the book once either way.
-     */
+    /** See `docs/adr/0015-finish-at-the-end.md`. */
     fun savePosition(loc: Locator): Boolean {
         val atEnd = (loc.locations.totalProgression ?: 0.0) >= 0.99
         val wasFinished = store.get(bookId)?.status == Status.FINISHED

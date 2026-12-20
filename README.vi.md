@@ -14,7 +14,7 @@
 <img alt="Không telemetry, không tài khoản, không Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk"><img alt="Tải Kairn 1.3.1 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="Tải Kairn 1.3.1 — APK đã ký, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn đọc những cuốn sách bạn đã có. Không tài khoản, không đăng ký, không có gì phải nhập vào: chỉ nó vào một thư mục,
 hoặc để nó tự tìm những file EPUB đã có trên máy. Android 8.0 trở lên.
@@ -115,7 +115,7 @@ Giọng đọc được đo theo cùng cách: lúc gắn engine (2.855 ms trên 
 
 ## Cài đặt
 
-**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk)** —
+**[Tải APK đã ký](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** —
 6,3 MB, phiên bản 1.3.1, Android 8.0 trở lên.
 
 Ba lần chạm: mở liên kết trên điện thoại, cho phép cài từ trình duyệt một lần, cài đặt. Mọi bản phát hành đều được ký

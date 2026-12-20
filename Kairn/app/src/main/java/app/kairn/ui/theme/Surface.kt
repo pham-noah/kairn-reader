@@ -97,7 +97,6 @@ val LocalHaptics = staticCompositionLocalOf { true }
 /** True when the app is drawing the Glass style. Reads a CompositionLocal, so it needs a composable scope. */
 val glass: Boolean @Composable get() = LocalSurfaceStyle.current == SurfaceStyle.Glass
 
-/** Colour + geometry tokens for the glass surfaces. */
 object Glass {
     /**
      * Panel fill. Deliberately a DARK translucent tint, not a white one: with no backdrop blur, a white tint over a
@@ -367,17 +366,7 @@ fun Modifier.ambientWash(strength: Float = 1f): Modifier {
     }
 }
 
-/**
- * The shared panel recipe: a translucent fill and a beveled rim — the edge, not the body.
- *
- * A white gradient across the top of every panel was once tried and removed, and it was the tell: every card, chip
- * and button on screen wearing a highlight. So the light lives in the 1dp edge only. The rim runs bright at the
- * top-left to dark at the bottom-right, the way a pane catches a light source above and behind the reader, and it
- * flips for a fill that is already light — a bright edge on a pale pill reads as a glow, a dark one as a cut.
- *
- * The body stays flat on purpose. On a dark theme the depth is the surface step and the edge, and a panel that
- * lights itself in the middle is the one thing that made Glass read as a photograph of glass rather than glass.
- */
+/** See `docs/adr/0010-glass-panel.md`. */
 @Composable
 fun Modifier.glassSurface(
     shape: Shape,

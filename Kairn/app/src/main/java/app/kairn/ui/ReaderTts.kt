@@ -23,22 +23,7 @@ internal data class CastPlan(
     companion object { val NONE = CastPlan() }
 }
 
-/**
- * Reads a chapter aloud. One engine, the chapter queued as chunks so a long chapter still speaks, and a
- * callback when the last chunk finishes so the Activity can turn the page and carry on.
- *
- * With a [CastPlan] each utterance carries its own speaker, and the voices are applied BETWEEN utterances -
- * never inside one, because a voice can only be set while nothing is being spoken. The engine is asked for
- * two distinct voices in the system language and the rest of the cast comes from pitch on those two: a
- * phone's own TTS has far fewer voices than a book has characters.
- *
- * The engine binds asynchronously and a cold bind is seconds long, so [warm] is called when the reader opens
- * and a [speak] that arrives first is remembered and played when it is ready - a tap must never be a no-op.
- *
- * TextToSpeech has no pause, so a pause is a stop plus the position: onRangeStart reports the character
- * offset of every word, [onWord] carries that offset into the chapter text, and [resume] re-queues from it
- * instead of restarting the chapter. Nothing here plays in the background: the Activity stops it in onPause.
- */
+/** See `docs/adr/0004-read-aloud-engine.md`. */
 internal class ReaderTts(
     context: Context,
     private val onStarted: () -> Unit,
@@ -54,6 +39,7 @@ internal class ReaderTts(
     private var waitingFrom = 0
     private var waitingRate = 1f
     private var waitingPlan: CastPlan = CastPlan.NONE
+    private var waitingSplit: List<ReaderLogic.TtsPiece>? = null
 
     private var pieces: List<ReaderLogic.TtsPiece> = emptyList()
     private var base = 0               // where the spoken text starts in the chapter
@@ -134,9 +120,9 @@ internal class ReaderTts(
         chooseVoice()
         if (previewText != null) playPreview()
         waitingText?.let { text ->
-            val from = waitingFrom; val r = waitingRate; val p = waitingPlan
-            waitingText = null
-            speak(text, r, from, p)
+            val from = waitingFrom; val r = waitingRate; val p = waitingPlan; val split = waitingSplit
+            waitingText = null; waitingSplit = null
+            speak(text, r, from, p, split)
         }
     }
 
@@ -236,8 +222,12 @@ internal class ReaderTts(
         )
     }
 
-    /** [base] is where [text] sits in the chapter, so a spoken word maps back onto the page. */
-    fun speak(text: String, speechRate: Float, base: Int = 0, plan: CastPlan = CastPlan.NONE) {
+    /** [base] is where [text] sits in the chapter, so a spoken word maps back onto the page.
+     *  [preSplit] skips the split entirely when the caller already paid for it (preload). */
+    fun speak(
+        text: String, speechRate: Float, base: Int = 0, plan: CastPlan = CastPlan.NONE,
+        preSplit: List<ReaderLogic.TtsPiece>? = null,
+    ) {
         ensureEngine()
         rate = speechRate
         this.base = base
@@ -248,12 +238,22 @@ internal class ReaderTts(
         paused = false
         appliedSlot = -1
         lastDoneAt = 0
-        if (!ready) { waitingText = text; waitingFrom = base; waitingRate = rate; waitingPlan = plan; return }
-        // Splitting the chapter into utterances is a pass over every character in it: on the stress-test book
-        // (2.8M chars) that alone held the main thread for seconds right after the tap. It runs on the engine
-        // thread, and [generation] drops the result if a stop, a preview or a newer speak() came first.
+        if (!ready) {
+            waitingText = text; waitingFrom = base; waitingRate = rate; waitingPlan = plan
+            waitingSplit = preSplit
+            return
+        }
+        // The split is a pass over every character: it runs on the engine thread, and [generation]
+        // drops it if a stop, a preview or a newer speak() came first. A pre-split skips the walk.
         val gen = ++generation
         val spans = plan.spans
+        if (preSplit != null) {
+            pieces = preSplit
+            if (pieces.isEmpty()) { onFailed(); return }
+            playing = true
+            queueFrom(0, 0)
+            return
+        }
         ensureTtsHandler().post {
             val at = SystemClock.elapsedRealtime()
             val split = ReaderLogic.ttsPieces(text, spans)
@@ -297,7 +297,7 @@ internal class ReaderTts(
         generation++                      // a split still running is no longer wanted
         playing = false
         paused = false
-        waitingText = null
+        waitingText = null; waitingSplit = null
         previewSlot = -1
         previewText = null
         silentStop()

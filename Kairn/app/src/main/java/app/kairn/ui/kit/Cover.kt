@@ -152,7 +152,7 @@ fun KCover(
             }
         }
         }
-        Canvas(Modifier.fillMaxSize()) { drawRect(Color.White.copy(alpha = .12f), Offset.Zero, Size(3.dp.toPx(), size.height)) }   // spine
+        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))) { drawRect(Color.White.copy(alpha = .12f), Offset.Zero, Size(3.dp.toPx(), size.height)) }   // spine
         // While the cover is held, the lens edge catches the light the other glass surfaces get.
         if (pressed) Box(Modifier.matchParentSize().border(2.dp, Color.White.copy(alpha = .26f), shape))
         if (showProgress && book.progress > 0f && book.status != Status.FINISHED && !compact) {
@@ -160,7 +160,11 @@ fun KCover(
             // the page behind the cover, so a half-read book still showed a mint stub of arbitrary length that
             // looked clipped. The track is light instead - 28% white over whatever the cover is - so the meter
             // reads as one strip with a filled end, on navy, brown, olive or a photographed cover alike.
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = .28f))) {
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp)
+                    .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 12.dp))
+                    .background(Color.White.copy(alpha = .28f)),
+            ) {
                 Box(
                     Modifier.fillMaxWidth(book.progress.coerceIn(0f, 1f)).fillMaxHeight().background(A.accent)
                         .drawWithContent {

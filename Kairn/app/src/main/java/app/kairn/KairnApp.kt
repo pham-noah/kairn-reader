@@ -31,7 +31,8 @@ class KairnApp : Application() {
         super.onCreate()
         store = Store(this)
         readium = ReadiumHelper(this)
-        library = Library(this, store, readium)
+        positionsCache = PositionsCache(this)
+        library = Library(this, store, readium, positionsCache)
         backup = Backup(this, store)
         autoBackup = AutoBackup(
             store = store,
@@ -39,7 +40,6 @@ class KairnApp : Application() {
             write = { doc -> backup.write(doc.value.toUri(), includeBookFiles = false) },
         )
         searchIndex = SearchIndex(this, store, readium)
-        positionsCache = PositionsCache(this)
         // A removed book takes its cached files with it: each cache registers itself, so the wiring is
         // additive and there is no single slot to leave unset.
         store.onBookRemoved { id -> searchIndex.forget(id); positionsCache.forget(id) }

@@ -45,29 +45,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * The app's motion, in one place.
- *
- * Apple's spring parameters are *damping ratio* and *response*; Compose takes damping and stiffness. At unit
- * mass they are the same curve, with stiffness = (2π / response)² — so every spec below is written the way the
- * design language states it and converted once, here, instead of being guessed at call sites as `tween(240)`.
- *
- * Which one, and why:
- * - [chrome] — anything the user is steering or that arrives while they are looking at it (bars, filters, a
- *   pill behind a tab). Critically damped: no overshoot, because nothing flung it.
- * - [sheet] — a sheet, which usually arrives on a gesture and can be grabbed back. Damping 0.8 is Apple's own
- *   drawer row; the small bounce is earned by the drag that opened it.
- * - [release] — the far side of a press. A hint of overshoot (0.7) is the "liquid" in a button rebound; a
- *   pressed control that returns dead flat feels like a checkbox.
- * - [pressDown] — the near side. 90 ms tween, not a spring: the finger is still on the surface, and a spring
- *   would keep moving under it.
- * - [settle] — something finding its place after a layout change.
- * - [fade] / [tab] — short opacity and offset changes where a spring's settle time would be slower than the
- *   interaction it decorates.
- *
- * A literal `tween(...)` or `delay(...)` at a call site is the defect this file exists to remove: it makes the
- * feel unauditable and drifts per screen until nothing shares a rhythm.
- */
+/** See `docs/adr/0001-motion.md`. */
 object Motion {
     private const val TAU = 6.2831855f
 
@@ -112,19 +90,7 @@ fun Modifier.pressFeedback(interaction: MutableInteractionSource, pressedScale: 
     return this.scale(scale)
 }
 
-/**
- * The light half of a press: what the surface does while it sinks.
- *
- * A band of light travels across the control once, and its rim lifts as it goes. `pressFeedback` already answers a
- * tap with movement; movement alone reads as a spring, and the panel it happened to has nothing to say about the
- * light in the room. One pass, 340 ms: a control that keeps glowing is a notification, not a button.
- *
- * It snaps back to zero on release instead of animating home - the return trip would be the same sweep drawn
- * backwards, which looks like the light changing its mind.
- *
- * [strength] is for surfaces that are already the brightest thing on screen: the accent primary gets 0.6, not 1, or
- * the sweep washes it out at the exact moment the reader is looking at it.
- */
+/** See `docs/adr/0014-press-light.md`. */
 @Composable
 fun Modifier.pressLight(interaction: MutableInteractionSource, shape: Shape, strength: Float = 1f): Modifier {
     val pressed by interaction.collectIsPressedAsState()
@@ -164,16 +130,7 @@ fun Modifier.pressLight(interaction: MutableInteractionSource, shape: Shape, str
     }
 }
 
-/**
- * An icon that changes in place: the new glyph scales and fades in while the old fades out, both in the
- * same box.
- *
- * A hard swap - BookmarkAdd to BookmarkRemove, VolumeUp to Pause - reads as one picture replaced by
- * another between two frames. Crossed over 90 ms it reads as the one glyph changing state, which is what
- * a toggle is saying; the box is the icon's own size either way, so nothing around it moves while they
- * cross. This is the icon half of the reel's "crossfade icons with scale" rule: there is no blur, because
- * Modifier.blur is API 31+ only and a 20dp glyph at a pixel of blur is not a difference anyone can see.
- */
+/** See `docs/adr/0018-swap-icon.md`. */
 @Composable
 fun SwapIcon(
     icon: ImageVector,

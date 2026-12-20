@@ -105,7 +105,6 @@ private val SectionTitle = KType.title.copy(fontWeight = androidx.compose.ui.tex
 private val PresetColumn: Boolean
     @Composable get() = LocalDensity.current.fontScale >= 1.5f
 
-/** The three bar arrangements. */
 private val BarPreset.barLabel: Int
     get() = when (this) {
         BarPreset.MINIMAL -> R.string.s_preset_minimal

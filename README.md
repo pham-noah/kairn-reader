@@ -14,7 +14,7 @@
 <img alt="No telemetry, no account, no Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk"><img alt="Download Kairn 1.3.1 — signed APK, 6.3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="Download Kairn 1.3.1 — signed APK, 6.3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn reads the books you already own. No account, no subscription, nothing to import into: point it at a
 folder, or let it find the EPUBs already on your device. Android 8.0 or newer.
@@ -119,8 +119,8 @@ so the reader is usable while it happens, and the first audio of a chapter follo
 
 ## Install
 
-**[Download the signed APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.1.apk)** —
-6.3 MB, version 1.3.1, Android 8.0 or newer.
+**[Download the signed APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** —
+6.3 MB, version 1.3.2, Android 8.0 or newer.
 
 Three taps: open the link on the phone, allow installs from your browser once, install. Every release is signed
 with the same dedicated key, so it installs over the one before it and your library, places and settings
@@ -206,7 +206,7 @@ worth having. Every user-facing string is a resource and every count is a plural
 
 ## Status
 
-Young and one person's work, shipped as it became good enough to use: 1.3.1 is the current release, and every
+Young and one person's work, shipped as it became good enough to use: 1.3.2 is the current release, and every
 release so far has been a real one — signed, installed over the last, with the notes saying what changed. It is
 not a store app, it is not in F-Droid yet, and the translations want native readers. Those are the honest
 limits.

@@ -1,0 +1,1 @@
+Quieter reading: search no longer re-reads the book behind every keystroke, and a chapter's read-aloud split is worked out while you read it instead of when you tap the button.
