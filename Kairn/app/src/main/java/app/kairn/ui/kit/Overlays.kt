@@ -158,15 +158,22 @@ fun KConfirm(
 
 /**
  * Toast: a light pill near the bottom that fades after a moment. It can carry one action (Undo), and it can
- *  be swiped away — a pill over the page that ignores a swipe reads as a stuck one. */
+ *  be swiped away — a pill over the page that ignores a swipe reads as a stuck one. A plain message said
+ *  while another shows waits (up to [WAITING_MAX]) instead of replacing it. */
 class ToastState {
     var message by mutableStateOf<String?>(null); private set
     private var actionLabel by mutableStateOf<String?>(null)
     private var pending: (() -> Unit)? = null
     private var stamp by mutableIntStateOf(0)
     private var lifeMs by mutableLongStateOf(SHORT_MS)
+    private val waiting = ArrayDeque<Pair<String, String?>>()
 
     fun show(text: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
+        if (message != null && action == null) {
+            if (waiting.size >= WAITING_MAX) waiting.removeFirst()
+            waiting.addLast(text to null)
+            return
+        }
         message = text
         this.actionLabel = if (action != null) actionLabel else null
         pending = action
@@ -174,10 +181,13 @@ class ToastState {
         stamp++
     }
 
-    /** Gone now: the timer ran out, or a swipe took it. An action nobody can press any more is dropped. */
     fun dismiss() {
         if (message == null) return
         pending = null; actionLabel = null; message = null
+        val next = waiting.removeFirstOrNull() ?: return
+        message = next.first
+        lifeMs = SHORT_MS
+        stamp++
     }
 
     private fun fire() {
@@ -242,6 +252,7 @@ class ToastState {
     private companion object {
         const val SHORT_MS = 2600L
         const val LONG_MS = 5000L      // an action (Undo) has to stay long enough to be pressed
+        const val WAITING_MAX = 3
     }
 }
 val LocalToast = staticCompositionLocalOf { ToastState() }

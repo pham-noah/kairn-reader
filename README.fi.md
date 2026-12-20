@@ -14,7 +14,7 @@
 <img alt="Ei telemetriaa, ei tiliä, ei Play Services -palveluita" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="Lataa Kairn 1.3.1 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk"><img alt="Lataa Kairn 1.3.3 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn lukee kirjat, jotka sinulla jo on. Ei tiliä, ei tilausta, ei mitään tuotavaa: osoita se kansioon tai anna sen löytää
 laitteessa jo olevat EPUB-tiedostot. Android 8.0 tai uudempi.
@@ -117,7 +117,7 @@ lukija on käytettävissä sen aikana, ja luvun ensimmäinen ääni tulee 233 ms
 
 ## Asennus
 
-**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** —
+**[Lataa allekirjoitettu APK](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk)** —
 6,3 MB, versio 1.3.1, Android 8.0 tai uudempi.
 
 Kolme napautusta: avaa linkki puhelimessa, salli kerran asennus selaimesta, asenna. Jokainen julkaisu on allekirjoitettu samalla

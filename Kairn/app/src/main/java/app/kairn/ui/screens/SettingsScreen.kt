@@ -599,9 +599,9 @@ fun SettingsScreen(
                 }
                 // The same swatches the Display sheet and onboarding use: one control for one choice, app-wide.
                 Text(stringResource(R.string.s_reading_theme), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
-                KThemeRow(themes, s.theme) { t ->
+                KThemeRow(themes, s.theme, onPick = { t ->
                     store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) }
-                }
+                })
                 Text(stringResource(R.string.s_switch_automatically), style = SectionTitle, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
                 // Three answers, not two: off, the phone's own day/night flag, or a window the reader picks. The
                 // phone's is a guess about sunset in a city the app has never been to.

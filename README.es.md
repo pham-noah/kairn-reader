@@ -14,7 +14,7 @@
 <img alt="Sin telemetría, sin cuenta, sin Play Services" src="docs/readme/badge-telemetry.svg">
 </p>
 
-<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk"><img alt="Descargar Kairn 1.3.1 — APK firmado, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
+<p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk"><img alt="Descargar Kairn 1.3.3 — APK firmado, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
 
 Kairn lee los libros que ya tienes. Sin cuenta, sin suscripción, nada que importar: apúntalo a una carpeta o
 deja que encuentre los EPUB que ya están en tu dispositivo. Android 8.0 o posterior.
@@ -122,7 +122,7 @@ así que el lector es usable mientras ocurre, y el primer audio de un capítulo 
 
 ## Instalación
 
-**[Descarga el APK firmado](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.2.apk)** —
+**[Descarga el APK firmado](https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk)** —
 6,3 MB, versión 1.3.1, Android 8.0 o posterior.
 
 Tres toques: abre el enlace en el teléfono, permite una vez instalar desde tu navegador, instala. Cada versión está

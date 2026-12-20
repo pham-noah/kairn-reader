@@ -1,0 +1,1 @@
+Messages queue: a plain note said while another shows waits its turn instead of stealing an Undo, deleted notes fold away in the list, the progress numbers roll, and a new page tone spreads out from the swatch you tapped.

@@ -82,6 +82,7 @@ fun AnnotationsContent(bookTitle: String, marks: List<Mark>, onGo: (Mark) -> Uni
             LazyColumn {
                 items(shown.size, key = { shown[it].id }) { i ->
                     val m = shown[i]
+    Column(Modifier.animateItem()) {
                     if (i > 0) HorizontalDivider(color = K.line)
                     // IntrinsicSize.Min: without it the colour bar's fillMaxHeight has no height to fill and stays at its 36dp minimum.
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable { onGo(m) }.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -92,6 +93,7 @@ fun AnnotationsContent(bookTitle: String, marks: List<Mark>, onGo: (Mark) -> Uni
                             Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(m.created)), style = KType.small.copy(color = K.dim), modifier = Modifier.padding(top = 8.dp))
                         }
                         KIconButton(Icons.Default.Delete, stringResource(R.string.s_delete_desc), { if (m.note.isNotBlank()) confirm = m else onDelete(m) }, tint = K.dim)
+                    }
                     }
                 }
             }

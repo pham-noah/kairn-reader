@@ -125,6 +125,20 @@ class ToastPillUiTest {
         assertTrue("the pill was still on screen after its timer", pills() == 0)
     }
 
+    @Test fun a_plain_message_waits_behind_an_undo_pill_rather_than_replacing_it() {
+        draw(bars = true)
+        compose.runOnIdle { toast.show("Highlight deleted", "Undo") {} }
+        compose.waitForIdle()
+        compose.runOnIdle { toast.show("Saved to Downloads") }
+        compose.waitForIdle()
+        compose.onNodeWithText("Highlight deleted").assertExists()
+        compose.onNodeWithText("Saved to Downloads").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(5_200)
+        compose.waitForIdle()
+        compose.onNodeWithText("Highlight deleted").assertDoesNotExist()
+        compose.onNodeWithText("Saved to Downloads").assertExists()
+    }
+
     @Test fun a_swipe_on_the_pill_dismisses_it() {
         draw(bars = true)
         show()

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.geometry.Size as GSize
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.contentDescription
@@ -435,11 +439,13 @@ fun KAccentSwatch(
 }
 
 @Composable
-fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, showLabel: Boolean = true) {
+fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, showLabel: Boolean = true, onClickAt: (Offset) -> Unit = { onClick() }) {
     val ui = readerUi(theme)
     val dotInteraction = remember { MutableInteractionSource() }
+    var centre by remember { mutableStateOf(Offset.Zero) }
     Column(modifier.heightIn(min = 48.dp).pressFeedback(dotInteraction, pressedScale = 0.93f)
-        .clickable(interactionSource = dotInteraction, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
+        .onGloballyPositioned { centre = it.positionInWindow() + Offset(it.size.width / 2f, it.size.height / 2f) }
+        .clickable(interactionSource = dotInteraction, indication = LocalIndication.current, role = Role.RadioButton, onClick = { onClickAt(centre) })
         .semantics { this.selected = selected }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(ui.page)
@@ -467,11 +473,12 @@ fun KThemeSwatch(theme: ThemeId, selected: Boolean, onClick: () -> Unit, modifie
 fun KThemeRow(
     themes: List<ThemeId>, selected: ThemeId, modifier: Modifier = Modifier,
     arrangement: Arrangement.Horizontal = Arrangement.SpaceBetween, onPick: (ThemeId) -> Unit,
+    onPickAt: ((ThemeId, Offset) -> Unit)? = null,
 ) {
     val names = LocalDensity.current.fontScale < 1.5f
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
-            themes.forEach { t -> KThemeSwatch(t, t == selected, { onPick(t) }, showLabel = names) }
+            themes.forEach { t -> KThemeSwatch(t, t == selected, { onPick(t) }, showLabel = names, onClickAt = { c -> if (onPickAt != null) onPickAt(t, c) else onPick(t) }) }
         }
         if (!names) {
             Text(

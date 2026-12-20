@@ -1208,3 +1208,34 @@ drawn square and comes home; a first composition does not move. Shots `reader-da
 More); `vision_analyze` was rate-limited during the pass, so no by-eye read. **Not measured:** no device
 pass — the crossfade's 90 ms and the pulse's spring are JVM composition and drawn pixels, not a hand on a
 phone.
+
+## 1.3.2 — released 2026-12-20
+
+Thirteen commits past 1.3.1, all under the hood: search extracts the book once and dumps from memory,
+the read-aloud chapter split happens in preload instead of on the tap, positions are one cache parse
+per book per process, and the cover colour is memoized per reader. The final three commits are the
+second comment audit: one stale line fixed, all twenty-two design decisions now in `docs/adr/` (0001–0022).
+
+**Verified:** `tools/gate.sh full` — BUILD SUCCESSFUL, **443 tests, 0 failures** (384 ran, 59 skipped, all
+Shots), lint 0 errors. `:app:assembleRelease` signed with the same CN=Kairn key (SHA-256 `69086f40…`);
+badging reads `app.kairn 36 / 1.3.2`, four ABIs. Local build: 6,573,416 bytes, md5
+`4e2575b1c50b2467b8623db9768338f7`, sha256
+`4c40612eb273af8a8b1ffeeb6cd51083a38149600c6e2ac977d7253cf05767a2`. **Not measured:** no device pass — the
+search and preload changes are JVM-proven rides on the existing paths, not hand-on-phone timings.
+
+## 1.3.3 — released 2026-12-20
+
+Four small motion changes, mapped from a set of reference transitions onto the places Kairn already
+had cousins for them: a plain toast message now waits behind the pill showing (so an Undo is not
+dropped by a download finishing), notes rows fold into their gap on delete (`animateItem`), the seek
+bar's percent and time-left roll via `AnimatedContent`, and a page-tone pick wipes the new page
+colour out from the tapped swatch. The web-view page cannot clip to the disc, so the page repaints
+underneath and the disc's edge reads as the colour arriving.
+
+**Verified:** `tools/gate.sh full` — BUILD SUCCESSFUL, **444 tests, 0 failures** (385 ran, 59 skipped, all
+Shots), lint 0 errors, comment ratchet pass (4100 comment lines, none above baseline). `:app:assembleRelease`
+signed with the same CN=Kairn key (SHA-256 `69086f40…`); badging reads `app.kairn 37 / 1.3.3`, four ABIs.
+Local build: 6,573,416 bytes, md5 `39585ba2781c433c349650c6e0df458f`, sha256
+`e84709df8a63699eca3834e4f5a4188f361f3cb38c7c235ef1baba6e10134b88`. New coverage: `ToastPillUiTest`
+proves a plain message waits behind an Undo pill (red with the queue disabled). **Not measured:** no device
+pass — the motions are JVM composition, not a hand on a phone.

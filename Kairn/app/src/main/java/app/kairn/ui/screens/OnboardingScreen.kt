@@ -84,7 +84,8 @@ fun OnboardingScreen(store: Store, onFinish: (goToAdd: Boolean) -> Unit) {
                     KThemeRow(
                         listOf(ThemeId.LIGHT, ThemeId.SEPIA, ThemeId.GRAY, ThemeId.DARK, ThemeId.BLACK),
                         current.theme, Modifier.padding(top = 26.dp),
-                    ) { t -> store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) } }
+                        onPick = { t -> store.saveSettings { it.copy(theme = t, defaults = it.defaults.copy(theme = t)) } },
+                    )
                     val ui = readerUi(current.theme)
                     Text(stringResource(R.string.s_call_me_ishmael_some_years_ago_never_min), fontFamily = KFonts.serif, fontSize = 17.sp, lineHeight = 27.sp, color = ui.text,
                         modifier = Modifier.padding(top = 22.dp).fillMaxWidth().clip(RoundedCornerShape(Dim.card.dp)).background(ui.page).border(1.dp, K.line, RoundedCornerShape(Dim.card.dp)).padding(18.dp))

@@ -1,14 +1,17 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalAnimationApi::class)
 
 package app.kairn.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -112,6 +115,7 @@ internal class ReaderUiState {
     var footnoteHeightPx by mutableFloatStateOf(0f)
     var toastTopPx by mutableFloatStateOf(-1f)
     var toastBottomPx by mutableFloatStateOf(-1f)
+    var wipe by mutableStateOf<Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.geometry.Offset>?>(null)
 }
 
 /**
@@ -152,6 +156,7 @@ internal interface ReaderActions {
     fun setPrefs(p: ReaderPrefs)
     fun resetPrefs()
     fun applyPrefsToAll()
+    fun setThemeAt(t: app.kairn.data.ThemeId, centre: androidx.compose.ui.geometry.Offset) {}
     fun toggleBookmark(bookmarked: Boolean)
     fun saveNote(target: NoteTarget, text: String)
     fun updateNote(id: String, text: String)
@@ -206,6 +211,18 @@ internal fun ReaderScreen(
         // R-06: warm-light filter is an app-local tint; it never touches system settings.
         if (ui.prefs.warmth > 0f) Box(Modifier.fillMaxSize().background(CColor(0xFFFF9A2E).copy(alpha = ui.prefs.warmth * 0.30f)))
         if (ui.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = A.accent)
+        ui.wipe?.let { (pageColour, centre) ->
+            val maxR = with(LocalDensity.current) { 4000.dp.toPx() }
+            val r = remember(pageColour, centre) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(pageColour, centre) {
+                r.snapTo(0f)
+                r.animateTo(maxR, androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                ui.wipe = null
+            }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawCircle(pageColour, radius = r.value, center = centre - androidx.compose.ui.geometry.Offset(0f, 0f))
+            }
+        }
         // One offset for everything that has to clear the bottom edge: the bar while it is drawn, and the
         // system's navigation inset once it is gone. A fixed value is only right in one of those states.
         val bottomPad = chromeBottomPad(ui.bars)
@@ -384,7 +401,7 @@ internal fun ReaderScreen(
                 )
                 ReaderSheet.DISPLAY -> DisplaySheet(
                     ui.prefs, act::setPrefs, showColumns = isTablet, onReset = act::resetPrefs,
-                    onApplyToAll = act::applyPrefsToAll,
+                    onApplyToAll = act::applyPrefsToAll, onThemeAt = act::setThemeAt,
                 )
                 ReaderSheet.CONTENTS -> ContentsSheet(ui.pub, ui.chapterHref, act::goTo)
                 ReaderSheet.SEARCH -> {
@@ -561,13 +578,21 @@ private fun SeekBar(ui: ReaderUiState, colors: ReaderUi, act: ReaderActions, wpm
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(preview ?: ui.chapterTitle, color = if (preview != null) colors.accent else colors.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        // Where you are in the book, beside how long is left. The bar answers "where" only while a thumb is on
-        // it, and the percentage is the number a reader quotes to themselves when they say how far in they are.
-        Text(
-            stringResource(R.string.value_percent, (shown.coerceIn(0f, 1f) * 100).toInt()),
-            color = colors.muted.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-            modifier = Modifier.padding(end = 6.dp),
-        )
+        // Where you are, beside how long is left: the percentage rolls rather than swaps.
+        AnimatedContent(
+            targetState = (shown.coerceIn(0f, 1f) * 100).toInt(),
+            transitionSpec = {
+                ((slideInVertically(Motion.tab) { it } + fadeIn(Motion.fade)) togetherWith
+                    (slideOutVertically(Motion.tab) { -it } + fadeOut(Motion.fade))) using SizeTransform(clip = false)
+            },
+            label = "percent",
+        ) { pct ->
+            Text(
+                stringResource(R.string.value_percent, pct),
+                color = colors.muted.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+        }
         // 48dp of touch, and the value stays the spoken text: the mode is the state, not a replacement for it.
         Row(
             Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
@@ -576,7 +601,17 @@ private fun SeekBar(ui: ReaderUiState, colors: ReaderUi, act: ReaderActions, wpm
                 .semantics { stateDescription = timeHint },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(timeLeft, color = colors.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            // Time left rolls the same way, keyed on the figure itself.
+            AnimatedContent(
+                targetState = timeLeft,
+                transitionSpec = {
+                    ((slideInVertically(Motion.tab) { it } + fadeIn(Motion.fade)) togetherWith
+                        (slideOutVertically(Motion.tab) { -it } + fadeOut(Motion.fade))) using SizeTransform(clip = false)
+                },
+                label = "timeLeft",
+            ) { t ->
+                Text(t, color = colors.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
             // The label flips between the book and the chapter, and nothing said so: a pair of arrows, teal
             // while the chapter is showing, is the whole instruction. Nothing to read, nothing to remember.
             // The mode is the state, so its arrows stay while the chapter is the chosen reading of the bar - even

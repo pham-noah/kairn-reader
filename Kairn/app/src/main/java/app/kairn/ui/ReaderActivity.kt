@@ -841,6 +841,12 @@ class ReaderActivity : AppCompatActivity(), ReaderActions {
 
     override fun setPrefs(p: ReaderPrefs) = updatePrefs(p)
 
+    override fun setThemeAt(t: app.kairn.data.ThemeId, centre: androidx.compose.ui.geometry.Offset) {
+        val p = ui.prefs.copy(theme = t)
+        updatePrefs(p)
+        ui.wipe = readerUi(prefsApplier.theme(p), p.pageColor, p.inkColor).page to centre
+    }
+
     override fun resetPrefs() {
         // Back to inheriting: a stored copy would freeze today's defaults into this book for good.
         prefsTouched = false

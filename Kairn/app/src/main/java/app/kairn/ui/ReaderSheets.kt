@@ -226,8 +226,10 @@ internal fun DisplaySheet(
     onApplyToAll: (() -> Unit)? = null,
     // A bottom sheet clips, so the body scrolls inside a cap; the shots lift it to draw the sheet whole.
     maxHeight: Dp = 620.dp,
+    onThemeAt: (app.kairn.data.ThemeId, androidx.compose.ui.geometry.Offset) -> Unit = { t, _ -> onChange(prefs.copy(theme = t)) },
 ) = Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
-    KThemeRow(readerThemes, prefs.theme) { t -> onChange(prefs.copy(theme = t)) }
+    KThemeRow(readerThemes, prefs.theme, onPick = { t -> onChange(prefs.copy(theme = t)) },
+        onPickAt = { t, c -> onThemeAt(t, c) })
     // Sits on top of the theme: the swatch row still decides the chrome, these two decide the page.
     // Two rows of fourteen dots said nothing about which was paper and which was ink; the label is the whole
     // difference between a palette and a wall of colour. "This book only" rides on the header line instead of
