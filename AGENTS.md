@@ -18,6 +18,14 @@ Android EPUB reader — the private source repo; the public mirror is `kairn-rea
 - The hook blocks grep/read/patch of source files in this repo until that explore has run; docs,
   config values and asset lists stay plain reads.
 
+## Copy
+
+- **Never write AI slop, and humanize every word a person reads:** interface strings, README
+  prose, store text, PR bodies and commit messages. No slogan kickers, no rule-of-three
+  padding, no em dashes, no `(s)` plurals, no bolded inline-label lists, no filler. Load the
+  `humanizer` skill before writing or editing text, follow `F:/work/_shared/copy.md`, and run
+  `python -I F:/work/_tools/copy_lint.py <dir>` over the files you touched.
+
 ## Facts for this repo
 
 - The gradle project lives one level down (`Kairn/` inside this repo root); run gradle from there.
