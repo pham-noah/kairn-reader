@@ -12,6 +12,7 @@
 <img alt="443 testiä, 0 epäonnistumista" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="Ei telemetriaa, ei tiliä, ei Play Services -palveluita" src="docs/readme/badge-telemetry.svg">
+<a href="https://discord.gg/tz42eZyNtD"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat&labelColor=555&logo=discord&logoColor=white"></a>
 </p>
 
 <p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk"><img alt="Lataa Kairn 1.3.3 — allekirjoitettu APK, 6,3 MB" src="docs/readme/button-download.svg"></a></p>

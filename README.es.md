@@ -12,6 +12,7 @@
 <img alt="443 pruebas, 0 fallos" src="docs/readme/badge-tests.svg">
 <img alt="Apache-2.0" src="docs/readme/badge-licence.svg">
 <img alt="Sin telemetría, sin cuenta, sin Play Services" src="docs/readme/badge-telemetry.svg">
+<a href="https://discord.gg/tz42eZyNtD"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat&labelColor=555&logo=discord&logoColor=white"></a>
 </p>
 
 <p><a href="https://github.com/pham-noah/kairn-reader/releases/latest/download/Kairn-1.3.3.apk"><img alt="Descargar Kairn 1.3.3 — APK firmado, 6,3 MB" src="docs/readme/button-download.svg"></a></p>
