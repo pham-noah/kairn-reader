@@ -536,4 +536,8 @@
     <string name="s_resume_card">Jatka-kortti</string>
     <string name="s_resume_card_hint">Kirja, jossa olit, ja kohta johon jäit, kirjastosi yläreunassa. Katkaise se pitääksesi vain hyllyn.</string>
     <string name="s_resume_at">Jatka kohdasta %1$s</string>
+    <string name="s_catalog_address_invalid">Anna osoite, esimerkiksi 192.168.1.10:8080/opds.</string>
+    <string name="s_recent_searches">Viimeisimmät haut</string>
+    <string name="s_opening_book">Avataan kirjaa…</string>
+    <string name="s_catalog_loading">Ladataan luetteloa…</string>
 </resources>

@@ -521,4 +521,8 @@
     <string name="s_resume_card">继续阅读卡片</string>
     <string name="s_resume_card_hint">显示你上次阅读的书及停留位置，位于书架顶部。关闭后仅保留书架。</string>
     <string name="s_resume_at">从%1$s继续</string>
+    <string name="s_catalog_address_invalid">请输入地址，例如 192.168.1.10:8080/opds。</string>
+    <string name="s_recent_searches">最近的搜索</string>
+    <string name="s_opening_book">正在打开书籍…</string>
+    <string name="s_catalog_loading">正在加载目录…</string>
 </resources>

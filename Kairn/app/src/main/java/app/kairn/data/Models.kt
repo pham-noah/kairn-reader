@@ -240,6 +240,7 @@ data class AppSettings(
     val onboarded: Boolean = false,           // N-06
     val shelves: List<String> = emptyList(),  // collections created before any book is in them
     val extraTags: List<String> = emptyList(),
+    val recentSearches: List<String> = emptyList(),
     val lastBackup: Long = 0,                 // DS-01: shown on the Backup screen
     val lastNudge: Long = 0,                  // when the "you have not backed up" card was dismissed
     val grid: Boolean = true,               // the shelf's view mode; a list stays a list after a relaunch
@@ -273,6 +274,7 @@ data class AppSettings(
 ) {
     fun toJson() = JSONObject().put("theme", theme.name).put("glass", glass).put("ambient", ambient.name).put("autoSwitch", autoSwitch)
         .put("onboarded", onboarded).put("shelves", JSONArray(shelves)).put("extraTags", JSONArray(extraTags))
+        .put("recentSearches", JSONArray(recentSearches))
         .put("lastBackup", lastBackup).put("lastBackupName", lastBackupName).put("lastNudge", lastNudge).put("readingWpm", readingWpm)
         .put("keepScreenOn", keepScreenOn).put("fullscreen", fullscreen).put("volumeKeys", volumeKeys)
         .put("swipeChapters", swipeChapters).put("swipeThreshold", swipeThreshold)
@@ -388,6 +390,10 @@ data class AppSettings(
                 } ?: emptyList(),
                 extraTags = o.optJSONArray("extraTags")?.let { a ->
                     (0 until a.length()).mapNotNull { i -> if (a.isNull(i)) null else a.optString(i).takeIf { s -> s.isNotBlank() } }
+                } ?: emptyList(),
+                recentSearches = o.optJSONArray("recentSearches")?.let { a ->
+                    (0 until a.length()).mapNotNull { i -> if (a.isNull(i)) null else a.optString(i).trim().takeIf { s -> s.isNotBlank() } }
+                        .distinct().take(5)
                 } ?: emptyList(),
                 lastBackup = o.optLong("lastBackup", 0),
                 lastNudge = o.optLong("lastNudge", 0),

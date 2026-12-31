@@ -1,0 +1,1 @@
+Catalog addresses tidy themselves up and say what is wrong before you save, recent searches sit under an empty search box, loading books and catalogs name their step, a library that is still loading shows placeholder covers, and backup shows its percentage.

@@ -521,4 +521,8 @@
     <string name="s_resume_card">Thẻ tiếp tục đọc</string>
     <string name="s_resume_card_hint">Cuốn sách bạn đang đọc, kèm vị trí bạn đã dừng, ở đầu thư viện của bạn. Tắt để chỉ giữ kệ sách.</string>
     <string name="s_resume_at">Tiếp tục từ %1$s</string>
+    <string name="s_catalog_address_invalid">Nhập địa chỉ, ví dụ 192.168.1.10:8080/opds.</string>
+    <string name="s_recent_searches">Tìm kiếm gần đây</string>
+    <string name="s_opening_book">Đang mở sách…</string>
+    <string name="s_catalog_loading">Đang tải danh mục…</string>
 </resources>

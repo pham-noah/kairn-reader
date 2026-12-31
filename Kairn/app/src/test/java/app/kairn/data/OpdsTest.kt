@@ -1,6 +1,7 @@
 package app.kairn.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -132,5 +133,15 @@ class OpdsTest {
         assertEquals("an upgrade on the same host keeps them", "noah" to "hunter2", credentialsFor(asked, "https://192.168.1.5/opds", "noah", "hunter2"))
         assertEquals("another host gets the request and not the password", null to null, credentialsFor(asked, "http://evil.example/opds", "noah", "hunter2"))
         assertEquals("no user, nothing to send", null to null, credentialsFor(asked, "http://192.168.1.5/opds", null, "hunter2"))
+    }
+
+    @Test fun a_sloppy_catalog_address_is_cleaned_for_the_reader() {
+        assertEquals("http://192.168.1.10:8080/opds", Opds.cleanCatalogAddress("  192.168.1.10:8080/opds "))
+        assertEquals("https://example.com/opds", Opds.cleanCatalogAddress("HTTPS://example.com/opds"))
+        assertEquals("", Opds.cleanCatalogAddress("   "))
+        assertTrue(Opds.catalogAddressOk("192.168.1.10:8080/opds"))
+        assertFalse(Opds.catalogAddressOk("http://"))
+        assertFalse(Opds.catalogAddressOk("not a host"))
+        assertFalse(Opds.catalogAddressOk("ftp://example.com/opds"))
     }
 }

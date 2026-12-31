@@ -523,4 +523,8 @@
     <string name="s_resume_card">続きカード</string>
     <string name="s_resume_card_hint">読みかけの本と、止めた場所を、ライブラリの上部に表示します。オフにすると棚だけになります。</string>
     <string name="s_resume_at">%1$sから再開</string>
+    <string name="s_catalog_address_invalid">192.168.1.10:8080/opds のようなアドレスを入力してください。</string>
+    <string name="s_recent_searches">最近の検索</string>
+    <string name="s_opening_book">本を開いています…</string>
+    <string name="s_catalog_loading">カタログを読み込んでいます…</string>
 </resources>

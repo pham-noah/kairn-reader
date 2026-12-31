@@ -492,4 +492,8 @@
     <string name="s_resume_card">Tarjeta de continuación</string>
     <string name="s_resume_card_hint">El libro en el que estabas, indicando dónde lo dejaste, en la parte superior de tu biblioteca. Desactívalo para dejar solo la estantería.</string>
     <string name="s_resume_at">Continuar en %1$s</string>
+    <string name="s_catalog_address_invalid">Escribe una dirección, como 192.168.1.10:8080/opds.</string>
+    <string name="s_recent_searches">Búsquedas recientes</string>
+    <string name="s_opening_book">Abriendo el libro…</string>
+    <string name="s_catalog_loading">Cargando catálogo…</string>
 </resources>

@@ -210,7 +210,10 @@ internal fun ReaderScreen(
     Box(Modifier.fillMaxSize()) {
         // R-06: warm-light filter is an app-local tint; it never touches system settings.
         if (ui.prefs.warmth > 0f) Box(Modifier.fillMaxSize().background(CColor(0xFFFF9A2E).copy(alpha = ui.prefs.warmth * 0.30f)))
-        if (ui.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = A.accent)
+        if (ui.loading) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = A.accent)
+            Text(stringResource(R.string.s_opening_book), style = KType.small.copy(color = colors.muted), modifier = Modifier.padding(top = 10.dp))
+        }
         ui.wipe?.let { (pageColour, centre) ->
             val maxR = with(LocalDensity.current) { 4000.dp.toPx() }
             val r = remember(pageColour, centre) { androidx.compose.animation.core.Animatable(0f) }

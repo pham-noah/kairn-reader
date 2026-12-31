@@ -534,4 +534,8 @@
     <string name="s_glass_flow">Flow</string>
     <string name="s_still">Still</string>
     <string name="s_remove_from_library_body">The book leaves the library. The file itself is not touched.</string>
+    <string name="s_catalog_address_invalid">Enter an address, like 192.168.1.10:8080/opds.</string>
+    <string name="s_recent_searches">Recent searches</string>
+    <string name="s_opening_book">Opening book…</string>
+    <string name="s_catalog_loading">Loading catalog…</string>
 </resources>

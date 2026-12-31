@@ -48,6 +48,26 @@ object Opds {
     private val ACQUISITION = setOf("http://opds-spec.org/acquisition")
     private val SUBSECTION = setOf("subsection")
 
+    fun cleanCatalogAddress(raw: String): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return ""
+        val lower = t.lowercase()
+        return when {
+            lower.startsWith("https://") -> "https://" + t.substring(8)
+            lower.startsWith("http://") -> "http://" + t.substring(7)
+            else -> "http://$t"
+        }
+    }
+
+    fun catalogAddressOk(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.isEmpty()) return false
+        val lower = t.lowercase()
+        if (lower.contains("://") && !lower.startsWith("http://") && !lower.startsWith("https://")) return false
+        val rest = cleanCatalogAddress(t).substringAfter("://", "")
+        return rest.isNotBlank() && !rest.startsWith("/") && rest.none { it.isWhitespace() }
+    }
+
     fun parse(xml: String, baseUrl: String): OpdsFeed? = runCatching {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
