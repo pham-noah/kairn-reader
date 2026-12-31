@@ -280,6 +280,12 @@ fun LibraryScreen(
             )
             hits = ArrayList(found)
         }
+        val recent = query.trim()
+        if (recent.length >= 3) store.saveSettings { s ->
+            s.copy(
+                recentSearches = (listOf(recent) + s.recentSearches.filterNot { it.equals(recent, ignoreCase = true) }).take(5),
+            )
+        }
         scanBusy = false
     }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -417,6 +423,22 @@ fun LibraryScreen(
             }
         }
         if (searching) KField(query, { query = it }, Modifier.padding(top = 12.dp), placeholder = stringResource(R.string.search_hint), leading = Icons.Default.Search)
+        if (searching && query.isBlank() && cfg.recentSearches.isNotEmpty()) {
+            Column(Modifier.padding(top = 10.dp)) {
+                Text(
+                    stringResource(R.string.s_recent_searches),
+                    style = KType.small.copy(color = K.dim),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                )
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    cfg.recentSearches.forEach { r -> KChip(r, false, { query = r }) }
+                }
+            }
+        }
         if (searching && (hits.isNotEmpty() || scanBusy)) {
             Column(Modifier.padding(top = 12.dp)) {
                 Text(
@@ -755,10 +777,22 @@ fun LibraryScreen(
         LaunchedEffect(scrolled) { topScrim.floatValue = if (scrolled) 1f else 0f }
 
         if (books.isEmpty() && !loaded) {
-            // The first library read is still running: show the header only, not the empty state, which
-            // would flash before the grid appears.
-            Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = Dim.screenPad.dp)) {
-                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(top = 16.dp))
+            Column(Modifier.fillMaxSize().statusBarsPadding().testTag("library-skeleton")) {
+                KScreenHeader(stringResource(R.string.tab_library), Modifier.padding(start = Dim.screenPad.dp, end = Dim.screenPad.dp, top = 16.dp))
+                if (grid) LazyVerticalGrid(
+                    GridCells.Adaptive((96 * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp),
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, bottom = 24.dp + LocalBarInset.current),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(9) { SkeletonBookCell() }
+                } else LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = Dim.screenPad.dp, end = Dim.screenPad.dp, bottom = 24.dp + LocalBarInset.current),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(6) { SkeletonBookRow() }
+                }
             }
         } else if (books.isEmpty()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = Dim.screenPad.dp)) {
@@ -932,6 +966,34 @@ fun LibraryScreen(
         StatsSheet(stats, finished, cfg.dailyGoal, { g -> store.saveSettings { it.copy(dailyGoal = g) } }) { statsOpen = false }
     }
     }
+    }
+}
+
+@Composable
+private fun SkeletonBookCell() {
+    Column {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 8.dp))
+                .background(K.surf),
+        )
+        Box(Modifier.padding(top = 9.dp).fillMaxWidth(0.85f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(K.line))
+        Box(Modifier.padding(top = 5.dp).fillMaxWidth(0.55f).height(11.dp).clip(RoundedCornerShape(4.dp)).background(K.line))
+    }
+}
+
+@Composable
+private fun SkeletonBookRow() {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(K.surf))
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxWidth(0.7f).height(15.dp).clip(RoundedCornerShape(4.dp)).background(K.line))
+            Box(Modifier.padding(top = 6.dp).fillMaxWidth(0.4f).height(11.dp).clip(RoundedCornerShape(4.dp)).background(K.line))
+        }
     }
 }
 

@@ -230,4 +230,12 @@ class ModelsTest {
             1f, AppSettings.from(JSONObject()).glassFlow, 0.001f,
         )
     }
+
+    @Test fun `recent searches survive a round-trip and load bounded`() {
+        val before = AppSettings(recentSearches = listOf("piranesi", "clarke"))
+        val after = AppSettings.from(JSONObject(before.toJson().toString()))
+        assertEquals(listOf("piranesi", "clarke"), after.recentSearches)
+        val junk = JSONObject("""{"recentSearches":["a"," a ","","b","c","d","e","f"]}""")
+        assertEquals(listOf("a", "b", "c", "d", "e"), AppSettings.from(junk).recentSearches)
+    }
 }

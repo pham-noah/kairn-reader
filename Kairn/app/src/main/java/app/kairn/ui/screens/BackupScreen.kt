@@ -82,7 +82,10 @@ fun BackupScreen(
                         KButton(stringResource(R.string.s_back_up_now), onBackupNow); KButton(stringResource(R.string.s_restore_from_a_file), onRestoreFromFile, style = KButtonStyle.Secondary)
                     }
                     BackupPhase.Running -> KCard(padding = 16) {
-                        Text(stringResource(R.string.s_backing_up), fontWeight = FontWeight.Bold, color = K.txt)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.s_backing_up), fontWeight = FontWeight.Bold, color = K.txt)
+                            Text(stringResource(R.string.value_percent, (ui.progress.coerceIn(0f, 1f) * 100).toInt()), style = KType.small.copy(color = A.accent))
+                        }
                         Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2B3238))) { Box(Modifier.fillMaxWidth(ui.progress).fillMaxHeight().background(A.accent)) }
                         Text(stringResource(R.string.s_your_books_stay_usable_while_this_runs), style = KType.small.copy(color = K.dim), modifier = Modifier.padding(top = 8.dp))
                     }

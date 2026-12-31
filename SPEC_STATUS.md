@@ -1239,3 +1239,22 @@ Local build: 6,573,416 bytes, md5 `39585ba2781c433c349650c6e0df458f`, sha256
 `e84709df8a63699eca3834e4f5a4188f361f3cb38c7c235ef1baba6e10134b88`. New coverage: `ToastPillUiTest`
 proves a plain message waits behind an Undo pill (red with the queue disabled). **Not measured:** no device
 pass — the motions are JVM composition, not a hand on a phone.
+
+## 1.3.4 — released 2026-12-31
+
+The UI checklist pass: ten interaction rules (Postel's Law, recognition over recall, the labor illusion,
+inline validation, progressive disclosure, skeleton screens, optimistic UI, the 0.1 second rule, the default
+effect, uncertain waits) checked against the screens, six commits. New: catalog addresses are cleaned before
+save and validated at the field, the last five searches become chips under an empty search box, "Opening
+book…" and "Loading catalog…" name their step, placeholder covers and rows show on a first library load and
+catalog page, and a backup prints its percentage beside the bar. Rules 5, 7, 8 and 9 were already in place;
+rules 1 and 4 had no field before.
+
+**Verified:** `tools/gate.sh full` on `76d6dff` — BUILD SUCCESSFUL, **450 tests, 0 failures** (391 ran, 59
+skipped, all Shots), lint 0 errors, comment ratchet pass (147 files, 4098 comment lines, none above
+baseline). `tools/check_translations.py` 484 keys in each of six locales. `:app:assembleRelease` signed with
+the same CN=Kairn key (SHA-256 `69086f40…`); badging reads `app.kairn 38 / 1.3.4`, minSdk 26, four ABIs;
+`aapt2 dump strings` finds the four new strings. Local build: 6,592,560 bytes, md5
+`4889ce2e7963c96578724c771d150050`, sha256
+`834e28cb5bf1b26544c84ced1846821aa3b7aaf80a38d52874853f3b085c1de3`. **Not measured:** no device pass — the
+skeletons were asserted in Robolectric, not looked at on a phone.

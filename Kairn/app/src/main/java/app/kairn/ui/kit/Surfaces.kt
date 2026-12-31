@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -81,14 +82,15 @@ fun KChevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint =
 
 /** Text input. */
 @Composable
-fun KField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", label: String? = null, singleLine: Boolean = true, leading: ImageVector? = null, minLines: Int = 1, keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text) {
+fun KField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", label: String? = null, singleLine: Boolean = true, leading: ImageVector? = null, minLines: Int = 1, keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, onFocusChange: ((Boolean) -> Unit)? = null, error: String? = null) {
     Column(modifier) {
         if (label != null) Text(label, style = KType.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp))
         OutlinedTextField(
             value, onChange,
-            if (glass) Modifier.fillMaxWidth().glassWell(RoundedCornerShape(Dim.field.dp))
-            else Modifier.fillMaxWidth().heightIn(min = 46.dp),
+            (if (onFocusChange != null) Modifier.onFocusChanged { onFocusChange(it.isFocused) } else Modifier)
+                .then(if (glass) Modifier.fillMaxWidth().glassWell(RoundedCornerShape(Dim.field.dp)) else Modifier.fillMaxWidth().heightIn(min = 46.dp)),
             singleLine = singleLine, minLines = minLines,
+            isError = error != null,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard),
             placeholder = { Text(placeholder, color = K.dim) },
             leadingIcon = leading?.let { { Icon(it, null, tint = K.dim) } },
@@ -98,8 +100,11 @@ fun KField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modif
                 unfocusedContainerColor = if (glass) Color.Transparent else K.bg,
                 focusedBorderColor = if (glass) Color.Transparent else A.accent,
                 unfocusedBorderColor = if (glass) Color.Transparent else K.line,
+                errorBorderColor = K.danger,
+                errorTextColor = K.danger,
                 cursorColor = A.accent, focusedTextColor = K.txt, unfocusedTextColor = K.txt,
             ),
         )
+        if (error != null) Text(error, style = KType.small.copy(color = K.danger), modifier = Modifier.padding(start = 4.dp, top = 4.dp))
     }
 }

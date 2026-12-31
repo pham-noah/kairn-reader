@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.getBoundsInRoot
@@ -141,5 +143,27 @@ class LibraryScreenUiTest {
         compose.onNodeWithText(ctx.getString(app.kairn.R.string.s_want)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Solenoid").assertDoesNotExist()
+    }
+
+    @Test fun a_recent_search_chip_reruns_that_search() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val store = newStore()
+        store.put(Book(id = "a1", title = "Piranesi", author = "Clarke", uri = "file:///a.epub"))
+        store.put(Book(id = "a2", title = "Solenoid", author = "Cartarescu", uri = "file:///b.epub"))
+        runBlocking { store.load() }
+        store.saveSettings { it.copy(recentSearches = listOf("clarke")) }
+        draw(store)
+        compose.onNodeWithContentDescription(ctx.getString(app.kairn.R.string.s_search_library)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("clarke").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Solenoid").assertDoesNotExist()
+        compose.onNodeWithText("Piranesi").assertExists()
+    }
+
+    @Test fun the_first_library_load_draws_placeholder_covers() {
+        val store = newStore()
+        draw(store)
+        compose.onNodeWithTag("library-skeleton").assertExists()
     }
 }

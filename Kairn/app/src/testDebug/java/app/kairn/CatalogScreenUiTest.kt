@@ -1,8 +1,10 @@
 package app.kairn
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import app.kairn.data.Catalog
 import app.kairn.data.Library
@@ -79,5 +81,27 @@ class CatalogScreenUiTest {
         val s = store(listOf(Catalog(name = "../../escape", url = "http://h/opds")))
         draw(s)
         compose.onNodeWithText("../../escape").assertExists()
+    }
+
+    @Test fun a_bare_host_is_fixed_in_the_address_field() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        draw(store())
+        compose.onNodeWithText(ctx.getString(R.string.s_catalog_add)).performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("192.168.1.10:8080/opds")
+        compose.onAllNodes(hasSetTextAction())[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("http://192.168.1.10:8080/opds").assertExists()
+    }
+
+    @Test fun a_bad_address_is_marked_at_the_field() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        draw(store())
+        compose.onNodeWithText(ctx.getString(R.string.s_catalog_add)).performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("not a host")
+        compose.onAllNodes(hasSetTextAction())[2].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(ctx.getString(R.string.s_catalog_address_invalid)).assertExists()
     }
 }
